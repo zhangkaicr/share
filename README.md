@@ -18,6 +18,7 @@
 | [`rj-dlc-cn/`](rj-dlc-cn/) | 《DeepLearningCausal》—— The R Journal（RJ-2026-035）文章中文译本，深度神经网络 + 集成学习估计处理效应，含不依从下 PATT 估计 |
 | [`bocf-cn/`](bocf-cn/) | 《BOCF 方法再审视》—— PMC2819899（Patient Preference and Adherence, 2010）中文译本，比较 MMRM / LOCF / BOCF / mBOCF / aeBOCF 五种缺失数据处理方法，补充「背景与解释」框，明暗可切换 |
 | [`model4you-cn/`](model4you-cn/) | 《model4you：个体化治疗效应估计的 R 包》—— JORS 2019 文章中文译本，模型树 + 个体化模型两件套 |
+| [`causal-decision-making-cn/`](causal-decision-making-cn/) | 《Causal Decision Making 中文译本》—— 官方在线教材全 84 章全译（CSL / CEL / CPL 六大范式 / MIMIC-III 与 MovieLens 案例），含章节目录、公式渲染、演示代码与 Markdown 源文件，明暗主题可切换 |
 | [`hte-course/`](hte-course/) | 公开课《平均值的谎言：谁真正受益？》—— 异质性治疗效应（HTE）完整讲义 + 10 段 R 复现脚本索引 |
 | `index.html` | 站点导航首页 |
 
