@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>83 MovieLens · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 83 章 · 案例研究</div>
+<article class="content">
+<h1 id="movielens">MovieLens</h1>
+<p>MovieLens 是一个帮助用户找到喜爱电影、并对推荐电影打分的网站。<a href="https://grouplens.org/datasets/movielens/1m/">MovieLens 1M 数据集</a> 收集自在线电影推荐实验，被广泛用于生成在线老虎机模拟研究的数据。下面模拟研究的目标是学习不同电影类型的奖励分布，从而向用户推荐最优电影类型以优化累积用户满意度。换言之，每当用户访问网站时，智能体向用户推荐一个电影类型（<span class="math inline">\(A_t\)</span>），随后用户对该类型给出评分（<span class="math inline">\(R_t\)</span>）。我们假设用户满意度完全由评分反映。因此，老虎机算法的最终目标是通过找出并推荐能获得最高评分的最优电影类型，来优化累积评分。本教程主要关注以下 5 个类型，包括</p>
+<ul>
+<li><p><strong>喜剧（Comedy）</strong>：<span class="math inline">\(a=0\)</span>，</p></li>
+<li><p><strong>剧情（Drama）</strong>：<span class="math inline">\(a=1\)</span>，</p></li>
+<li><p><strong>动作（Action）</strong>：<span class="math inline">\(a=2\)</span>，</p></li>
+<li><p><strong>惊悚（Thriller）</strong>：<span class="math inline">\(a=3\)</span>，</p></li>
+<li><p><strong>科幻（Sci-Fi）</strong>：<span class="math inline">\(a=4\)</span>。</p></li>
+</ul>
+<p>因此 <span class="math inline">\(K=5\)</span>。对每个用户，可获得包括年龄、性别与职业在内的特征信息：</p>
+<ul>
+<li><p><strong>age</strong>：数值型，从 18 到 56；</p></li>
+<li><p><strong>gender</strong>：二值型，男性 = 1；</p></li>
+<li><p><strong>college/grad student</strong>：二值型，大学生/研究生 = 1；</p></li>
+<li><p><strong>executive/managerial</strong>：二值型，高管/经理 = 1；</p></li>
+<li><p><strong>technician/engineer</strong>：二值型，技术员/工程师 = 1；</p></li>
+<li><p><strong>other</strong>：二值型，属于上述四种职业以外的其他职业 = 1；</p></li>
+<li><p><strong>academic/educator</strong>：若为学者/教育工作者，则上述所有职业相关变量取 0（基线组）。</p></li>
+</ul>
+<p>实际奖励 <span class="math inline">\(R_t\)</span> 为数值变量，取值于 <span class="math inline">\(\{1,2,3,4,5\}\)</span>，其中 1 表示最不满意、5 表示最满意。下文先对日志数据做因果效应学习，输出各电影类型的估计奖励；随后开展在线学习，结合估计结果与实时在线交互中收集的新信息，高效探索最优策略。</p>
+<h2 id="因果效应学习">因果效应学习</h2>
+<pre class="python"><code>import pandas as pd
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from causaldm.learners.CPL4.CMAB import _env_realCMAB as _env
+from causaldm.learners.CPL4.CMAB import LinTS
+import warnings
+warnings.filterwarnings(&#39;ignore&#39;)
+env = _env.Single_Contextual_Env(seed = 0, Binary = False)
+logged_data, arms = env.get_logged_dat()</code></pre>
+<pre class="python"><code>logged_data.keys()</code></pre>
+<pre class="python"><code>logged_data[&#39;Comedy&#39;]</code></pre>
+<pre class="python"><code>userinfo_index = np.array([3,9,11,12,13,14])
+movie_generes = [&#39;Comedy&#39;, &#39;Drama&#39;, &#39;Action&#39;, &#39;Thriller&#39;, &#39;Sci-Fi&#39;]</code></pre>
+<pre class="python"><code># convert the sampled dataset of interest to dataframe format
+data_CEL_sample = logged_data[&#39;Comedy&#39;]
+for movie_genere in movie_generes[1:5]:
+    data_CEL_sample = pd.concat([data_CEL_sample, logged_data[movie_genere]])</code></pre>
+<pre class="python"><code>len(data_CEL_sample) # the total sample size we selected: n=1286</code></pre>
+<h3 id="非线性模型拟合">非线性模型拟合</h3>
+<pre class="python"><code>models_CEL = {}
+
+# initialize the models we&#39;ll fit in Causal Effect Learning
+for i in movie_generes:
+    models_CEL[i] = None   
+from lightgbm import LGBMRegressor
+for movie_genere in movie_generes: 
+    models_CEL[movie_genere] = LGBMRegressor(max_depth=3)
+    models_CEL[movie_genere].fit(data_CEL_sample.iloc[np.where(data_CEL_sample[movie_genere]==1)[0],userinfo_index],data_CEL_sample.iloc[np.where(data_CEL_sample[movie_genere]==1)[0],2] )</code></pre>
+<pre class="python"><code># record thev estimated expected reward for each movie genere, under each possible combination of state variable
+age_range = np.linspace(min(data_CEL_sample[&#39;age&#39;]),max(data_CEL_sample[&#39;age&#39;]),int(max(data_CEL_sample[&#39;age&#39;])-min(data_CEL_sample[&#39;age&#39;])+1)).astype(int)</code></pre>
+<pre class="python"><code>import itertools
+
+gender = np.array([0,1])
+occupation_college = np.array([0,1])
+occupation_executive = np.array([0,1])
+occupation_other  = np.array([0,1])
+occupation_technician = np.array([0,1])
+
+# result contains all possible combinations.
+combinations = pd.DataFrame(itertools.product(age_range,gender,occupation_college,
+                                              occupation_executive,occupation_other,occupation_technician))
+combinations.columns =[&#39;age&#39;,&#39;gender&#39;,&#39;occupation_college&#39;, &#39;occupation_executive&#39;,&#39;occupation_other&#39;,&#39;occupation_technician&#39;]</code></pre>
+<pre class="python"><code>models_CEL[&#39;Comedy&#39;].predict(combinations)
+#models_CEL[&#39;Comedy&#39;].predict(data_CEL_sample.iloc[np.where(data_CEL_sample[&#39;Comedy&#39;]==1)[0],userinfo_index])</code></pre>
+<pre class="python"><code>values = np.zeros((5,1312))
+i=0
+for movie_genere in movie_generes:
+    values[i,:] = models_CEL[movie_genere].predict(combinations)
+    i=i+1
+    #print(values)</code></pre>
+<pre class="python"><code>result_CEL_nonlinear = combinations.copy()
+i=0
+for movie_genere in movie_generes:
+    #values = models_CEL[movie_genere].predict(combinations)
+    result_CEL_nonlinear.insert(len(result_CEL_nonlinear.columns), movie_genere, values[i,:])
+    i=i+1</code></pre>
+<pre class="python"><code>result_CEL_nonlinear</code></pre>
+<pre class="python"><code># save the result to
+result_CEL_nonlinear.to_csv(&#39;result_CEL_nonlinear.csv&#39;)</code></pre>
+<pre class="python"><code># read the result file
+result_CEL_nonlinear = pd.read_csv(&#39;result_CEL_nonlinear.csv&#39;)
+result_CEL_nonlinear = result_CEL_nonlinear.drop(result_CEL_nonlinear.columns[0], axis=1)
+result_CEL_nonlinear</code></pre>
+<h4 id="分析">分析</h4>
+<pre class="python"><code># calculate the expected reward of Comedy for female
+TE_female=result_CEL_nonlinear.iloc[np.where(result_CEL_nonlinear[&#39;gender&#39;]==0)[0],6:11]/(41*(2**4))
+TE_female=pd.DataFrame(TE_female.sum(axis=0))
+TE_female.columns =[&#39;Expected Rating&#39;]</code></pre>
+<pre class="python"><code>TE_female</code></pre>
+<pre class="python"><code># calculate the expected reward of Comedy for female
+TE_male=result_CEL_nonlinear.iloc[np.where(result_CEL_nonlinear[&#39;gender&#39;]==1)[0],6:11]/(41*(2**4))
+TE_male=pd.DataFrame(TE_male.sum(axis=0))
+TE_male.columns =[&#39;Expected Rating&#39;]</code></pre>
+<pre class="python"><code>TE_male</code></pre>
+<p><strong>结论</strong>：在选定的五种电影类型中，<code>Comedy</code> 最受欢迎，获得的期望评分最高；相反，无论男性还是女性，<code>Sci-Fi</code> 的估计评分都最低。此外，女性的期望评分总体略高于男性，唯一的例外是 <code>Drama</code> 类电影，男性的期望评分比女性高 0.02/5 分。</p>
+<h3 id="线性模型拟合">线性模型拟合</h3>
+<pre class="python"><code>models_CEL_linear = {}
+
+# initialize the models we&#39;ll fit in Causal Effect Learning
+for i in movie_generes:
+    models_CEL_linear[i] = None   
+
+from sklearn.linear_model import LinearRegression
+for movie_genere in movie_generes: 
+    models_CEL_linear[movie_genere] = LinearRegression()
+    models_CEL_linear[movie_genere].fit(data_CEL_sample.iloc[np.where(data_CEL_sample[movie_genere]==1)[0],userinfo_index],data_CEL_sample.iloc[np.where(data_CEL_sample[movie_genere]==1)[0],2] )</code></pre>
+<pre class="python"><code>import itertools
+
+gender = np.array([0,1])
+occupation_college = np.array([0,1])
+occupation_executive = np.array([0,1])
+occupation_other  = np.array([0,1])
+occupation_technician = np.array([0,1])
+
+# result contains all possible combinations.
+combinations = pd.DataFrame(itertools.product(age_range,gender,occupation_college,
+                                              occupation_executive,occupation_other,occupation_technician))
+combinations.columns =[&#39;age&#39;,&#39;gender&#39;,&#39;occupation_college&#39;, &#39;occupation_executive&#39;,&#39;occupation_other&#39;,&#39;occupation_technician&#39;]</code></pre>
+<pre class="python"><code>values = np.zeros((5,1312))
+i=0
+for movie_genere in movie_generes:
+    values[i,:] = models_CEL_linear[movie_genere].predict(combinations)
+    i=i+1
+    #print(values)</code></pre>
+<pre class="python"><code>result_CEL_linear = combinations
+i=0
+for movie_genere in movie_generes:
+    #values = models_CEL[movie_genere].predict(combinations)
+    result_CEL_linear.insert(len(result_CEL_linear.columns), movie_genere, values[i,:])
+    i=i+1</code></pre>
+<pre class="python"><code># the result is saved to
+result_CEL_linear.to_csv(&#39;result_CEL_linear.csv&#39;)</code></pre>
+<pre class="python"><code># read the result file
+result_CEL_linear = pd.read_csv(&#39;result_CEL_linear.csv&#39;)
+result_CEL_linear = result_CEL_linear.drop(result_CEL_linear.columns[0], axis=1)
+result_CEL_linear</code></pre>
+<h4 id="分析-1">分析</h4>
+<pre class="python"><code># calculate the expected reward of Comedy for female
+TE_female_linear=result_CEL_linear.iloc[np.where(result_CEL_linear[&#39;gender&#39;]==0)[0],6:11]/(41*(2**4))
+TE_female_linear=pd.DataFrame(TE_female_linear.sum(axis=0))
+TE_female_linear.columns =[&#39;Expected Rating&#39;]</code></pre>
+<pre class="python"><code>TE_female_linear</code></pre>
+<pre class="python"><code># calculate the expected reward of Comedy for female
+TE_male_linear=result_CEL_linear.iloc[np.where(result_CEL_linear[&#39;gender&#39;]==1)[0],6:11]/(41*(2**4))
+TE_male_linear=pd.DataFrame(TE_male_linear.sum(axis=0))
+TE_male_linear.columns =[&#39;Expected Rating&#39;]</code></pre>
+<pre class="python"><code>TE_male_linear</code></pre>
+<p><strong>结论</strong>：线性模型得到的期望评分与非线性模型结果总体上一致。</p>
+<h2 id="在线学习">在线学习</h2>
+<p>本节实现上下文 TS 以在线学习最优策略。具体地，假设对每个臂 <span class="math inline">\(i\)</span>，</p>
+<p><span class="math display">\[
+R_t(i)\sim \mathcal{N}(\boldsymbol{s}_i^T \boldsymbol{\gamma},\sigma^2).
+\]</span></p>
+<pre class="python"><code>import pandas as pd
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from causaldm.learners.CPL4.CMAB import _env_realCMAB as _env
+from causaldm.learners.CPL4.CMAB import LinTS
+env = _env.Single_Contextual_Env(seed = 0, Binary = False)
+K = env.K
+p = env.p
+logged_data, arms = env.get_logged_dat()
+CEL_results = pd.read_csv(&#39;result_CEL_nonlinear.csv&#39;).iloc[:,1:]</code></pre>
+<h3 id="估计-sigma-与-boldsymbolgamma">估计 <span class="math inline">\(\sigma\)</span> 与 <span class="math inline">\(\boldsymbol{\gamma}\)</span></h3>
+<p>此处基于日志数据及因果效应学习（CEL）步骤所得结果估计 <span class="math inline">\(\sigma\)</span> 与 <span class="math inline">\(\boldsymbol{\gamma}\)</span>。</p>
+<pre class="python"><code>mean_error = []
+for genere in arms:
+    genere_dat = logged_data[genere][[&#39;age&#39;,&#39;gender_M&#39;,
+           &#39;occupation_college/grad student&#39;, &#39;occupation_executive/managerial&#39;,
+           &#39;occupation_other&#39;, &#39;occupation_technician/engineer&#39;,&#39;rating&#39;]] 
+    model = LinearRegression().fit(CEL_results.iloc[:,:-5], CEL_results[genere])
+    genere_error = genere_dat.rating.to_numpy() - model.predict(np.array(genere_dat.iloc[:,:-1]))
+    mean_error += genere_error.tolist()
+sigma = np.std(mean_error,ddof=1)
+
+gamma = []
+for genere in arms:
+    model = LinearRegression().fit(CEL_results.iloc[:,:-5], CEL_results[genere])
+    gamma+=[model.intercept_] + list(model.coef_)</code></pre>
+<h3 id="运行有信息量的-ts">运行有信息量的 TS</h3>
+<p>此处运行带信息量先验（包含估计得到的 <span class="math inline">\(\sigma\)</span> 与 <span class="math inline">\(\gamma\)</span>）的 TS。具体地，采用 <span class="math inline">\(\mathcal{N}(\hat{\boldsymbol{\gamma}},.05I)\)</span> 作为 <span class="math inline">\(\gamma\)</span> 的先验分布。共运行 50 次重复，每次 5000 步，以获得在线学习的期望表现。</p>
+<pre class="python"><code>T = 20000
+S = 50
+sigma1 = .3
+cum_reward_informative = []
+for seed in range(S):
+    env = _env.Single_Contextual_Env(seed = seed, Binary = False)
+    prior_theta_u = np.array(gamma)
+    prior_theta_cov = sigma1*np.identity(p)
+    informative_TS= LinTS.LinTS_Gaussian(sigma = sigma, prior_theta_u = prior_theta_u, 
+                                                    prior_theta_cov = prior_theta_cov, 
+                                                    K = K, p = p,seed = seed)
+    cum_reward_informative_t = []
+    rec_action_informative_t = []
+    for t in range(T):
+        X, feature_info= env.get_Phi(t)
+        A = informative_TS.take_action(X)
+        R = env.get_reward(t,A)
+        informative_TS.receive_reward(t,A,R,X)
+        cum_reward_informative_t.append(R)
+        rec_action_informative_t.append(A)
+    cum_reward_informative_t = np.cumsum(cum_reward_informative_t)/(np.array(range(T))+1)
+    cum_reward_informative.append(cum_reward_informative_t)</code></pre>
+<h3 id="运行无信息量的-ts">运行无信息量的 TS</h3>
+<p>为进一步展示整合 CEL 步骤信息的优势，我们运行带无信息量先验的 TS，采用 <span class="math inline">\(\mathcal{N}(\boldsymbol{0},1000I)\)</span> 作为 <span class="math inline">\(\gamma\)</span> 的先验分布。共运行 50 次重复，每次 5000 步，以获得在线学习的期望表现。</p>
+<pre class="python"><code>T = 20000
+S = 50
+cum_reward_uninformative = []
+for seed in range(S):
+    env = _env.Single_Contextual_Env(seed = seed, Binary = False)
+    K = env.K
+    p = env.p
+    prior_theta_u = np.zeros(p)
+    prior_theta_cov = 1000*np.identity(p)
+    uninformative_TS= LinTS.LinTS_Gaussian(sigma = sigma, prior_theta_u = prior_theta_u, 
+                                                    prior_theta_cov = prior_theta_cov, 
+                                                    K = K, p = p,seed = seed)
+    cum_reward_uninformative_t = []
+    rec_action_uninformative_t = []
+    for t in range(T):
+        X, feature_info= env.get_Phi(t)
+        A = uninformative_TS.take_action(X)
+        R = env.get_reward(t,A)
+        uninformative_TS.receive_reward(t,A,R,X)
+        cum_reward_uninformative_t.append(R)
+        rec_action_uninformative_t.append(A)
+    cum_reward_uninformative_t = np.cumsum(cum_reward_uninformative_t)/(np.array(range(T))+1)
+    cum_reward_uninformative.append(cum_reward_uninformative_t)</code></pre>
+<h3 id="运行个性化贪心算法">运行个性化贪心算法</h3>
+<p>我们还以 CEL-HTE 步骤的结果作为自然基线运行贪心算法：每一轮仅依据 CEL 步骤的估计结果计算各臂的期望奖励，然后拉动期望奖励最高的臂。</p>
+<pre class="python"><code>T = 20000
+S = 50
+cum_reward_greedy = []
+for seed in range(S):
+    env = _env.Single_Contextual_Env(seed = seed, Binary = False)
+    cum_reward_greedy_t = []
+    rec_action_greedy_t = []
+    for t in range(T):
+        X, feature_info= env.get_Phi(t)
+        A = np.argmax(X.dot(np.array(gamma)))
+        R = env.get_reward(t,A)
+        cum_reward_greedy_t.append(R)
+        rec_action_greedy_t.append(A)
+    cum_reward_greedy_t = np.cumsum(cum_reward_greedy_t)/(np.array(range(T))+1)
+    cum_reward_greedy.append(cum_reward_greedy_t)</code></pre>
+<h3 id="运行朴素贪心算法">运行朴素贪心算法</h3>
+<p>我们还基于 CEL-ATE 结果运行贪心算法作为另一自然基线：每一轮都向用户推荐惊悚片，因为无论男性还是女性用户，它的期望平均奖励都最高。</p>
+<pre class="python"><code>T = 20000
+S = 50
+cum_reward_nvgreedy = []
+for seed in range(S):
+    env = _env.Single_Contextual_Env(seed = seed, Binary = False)
+    cum_reward_nvgreedy_t = []
+    rec_action_nvgreedy_t = []
+    for t in range(T):
+        A = 3
+        R = env.get_reward(t,A)
+        cum_reward_nvgreedy_t.append(R)
+        rec_action_nvgreedy_t.append(A)
+    cum_reward_nvgreedy_t = np.cumsum(cum_reward_nvgreedy_t)/(np.array(range(T))+1)
+    cum_reward_nvgreedy.append(cum_reward_nvgreedy_t)</code></pre>
+<h3 id="结果">结果</h3>
+<p>一方面，尽管贪心算法在早期阶段因 TS 算法存在额外探索而占优，但两种 TS 算法都会持续从环境中学习新信息，最终超过贪心算法。另一方面，比较无信息量 TS 与有信息量 TS 的结果可见，由于利用了 CEL 步骤获得的先验信息，带信息量先验的 TS 算法表现更优，在早期尤为明显。基于有信息量 TS 最后一次重复的估计结果，<span class="math inline">\(\boldsymbol{\gamma}\)</span> 后验分布的均值汇总如下（可通过 <code>informative_TS.u</code> 获取）：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>intercept</th>
+<th>age</th>
+<th>gender</th>
+<th>college/grad student</th>
+<th>executive/managerial</th>
+<th>other</th>
+<th>technician/engineer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Comedy</td>
+<td>3.426</td>
+<td>0.001</td>
+<td>-0.045</td>
+<td>-0.191</td>
+<td>-0.062</td>
+<td>-0.223</td>
+<td>-0.149</td>
+</tr>
+<tr>
+<td>Drama</td>
+<td>3.884</td>
+<td>-0.010</td>
+<td>-0.029</td>
+<td>-0.161</td>
+<td>-0.011</td>
+<td>0.039</td>
+<td>-0.117</td>
+</tr>
+<tr>
+<td>Action</td>
+<td>2.429</td>
+<td>0.023</td>
+<td>-0.287</td>
+<td>0.151</td>
+<td>0.391</td>
+<td>-0.391</td>
+<td>-0.182</td>
+</tr>
+<tr>
+<td>Thriller</td>
+<td>3.674</td>
+<td>-0.008</td>
+<td>-0.040</td>
+<td>-0.267</td>
+<td>-0.028</td>
+<td>-0.000</td>
+<td>-0.061</td>
+</tr>
+<tr>
+<td>Sci-Fi</td>
+<td>3.114</td>
+<td>0.004</td>
+<td>-0.041</td>
+<td>0.088</td>
+<td>-.004</td>
+<td>-0.063</td>
+<td>-0.578</td>
+</tr>
+</tbody>
+</table>
+<p>若要贪心地使用估计结果，可用估计得到的 <span class="math inline">\(\boldsymbol{\gamma}\)</span> 与新到用户的信息计算各电影类型的平均奖励，再推荐估计平均奖励最高的类型。</p>
+<pre class="python"><code>import seaborn as sns
+import matplotlib.pyplot as plt
+result = pd.DataFrame({&#39;rep&#39;:np.concatenate([np.ones(T)*rep for rep in range(S)]*4),
+                       &#39;t&#39;:np.concatenate([range(T)]*4*S),
+                       &#39;Reward&#39;:np.concatenate(cum_reward_informative+cum_reward_uninformative+cum_reward_greedy+cum_reward_nvgreedy),
+                       &#39;Algo&#39;:[&#39;info_LinTS&#39;]*T*S+[&#39;uninfo_LinTS&#39;]*T*S+[&#39;personalized greedy&#39;]*T*S+[&#39;naive greedy&#39;]*T*S})
+sns.lineplot(data=result[result.t&gt;0], x=&#39;t&#39;, y=&quot;Reward&quot;, hue=&quot;Algo&quot;, ci = 95,
+             n_boot = 20, linewidth = 1.0, markers = False)
+plt.legend(bbox_to_anchor=(1.02, 1), loc=&#39;upper left&#39;, borderaxespad=0)
+plt.ylabel(&#39;Average Reward&#39;)
+plt.ylim(3.35, 3.55)
+plt.savefig(&#39;my_figure.pdf&#39;, bbox_inches=&#39;tight&#39;, dpi = 300)</code></pre>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/83_MovieLens_%E6%A1%88%E4%BE%8B%E7%A0%94%E7%A9%B6.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(83);</script>
+</body>
+</html>

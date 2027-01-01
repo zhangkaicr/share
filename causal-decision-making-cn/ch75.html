@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>75 双重稳健在线策略评估器 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 75 章 · 因果策略学习（CPL）· 范式 4：老虎机与在线评估</div>
+<article class="content">
+<h1 id="双重稳健在线策略评估器">双重稳健在线策略评估器</h1>
+<p>评估一项正在运行的策略的表现，在医学、经济学等许多领域都至关重要：它为在线实验的提前终止提供关键依据，并使环境反馈得以及时传达。因此，在线学习中的策略评估通过实时推断最优策略的平均结果（即价值）而日益受到关注。本节介绍<strong>双重稳健在线策略评估器（doubly robust online policy evaluator）</strong>，用于在在线学习中推断估计最优策略下的价值。</p>
+<p><em><strong>适用场景</strong></em>：</p>
+<ol type="1">
+<li><p>在线环境中生成的相依数据；</p></li>
+<li><p>最优策略未知，或已知为固定策略；</p></li>
+<li><p>包含探索与利用的权衡。</p></li>
+</ol>
+<p><em><strong>评估器的优点</strong></em>：</p>
+<ol type="1">
+<li><p>对未知最优/目标策略价值估计量的一致性提供双重保护；</p></li>
+<li><p>为价值估计量提供 Wald 型置信区间；</p></li>
+<li><p>在实践中实现灵活。</p></li>
+</ol>
+<h2 id="主要思路">主要思路</h2>
+<h3 id="概述">概述</h3>
+<p>我们以确定性策略下的上下文线性老虎机在线策略评估为例进行说明。首先明确刻画三种常用老虎机算法下在线策略优化中的<strong>探索概率</strong>：置信上界（UCB）、Thompson 采样（TS）与 <span class="math inline">\(\epsilon\)</span>-Greedy（EG）方法 [[[待补链接]]]。随后提出<strong>双重稳健区间估计（DREAM）方法</strong>以推断最优在线策略的平均结果。只要「利用概率模型」或「条件均值结果模型」之一设定正确，DREAM 就能对价值估计量的一致性提供双重保护。在推断在线样本均值的标准假设下，DREAM 下的价值估计量渐近正态，并可给出 Wald 型置信区间。</p>
+<p>上图：离线策略评估的架构，离线上下文–动作–结果三元组 <span class="math inline">\(\{(x_t,a_t,r_t)\}\)</span> 存入缓冲区，以行为策略 <span class="math inline">\(\pi_b\)</span> 生成的数据学习目标策略 <span class="math inline">\(\pi^*\)</span> 下的价值。下图：DREAM 用于在线学习策略评估的架构，时刻 <span class="math inline">\(t\)</span> 的上下文–动作–结果三元组 <span class="math inline">\((x_t,a_t,r_t)\)</span> 存入缓冲区，在更新老虎机策略 <span class="math inline">\(\pi_t\)</span> 的同时评估其表现。</p>
+<h3 id="框架">框架</h3>
+<p>给定上下文 <span class="math inline">\(\boldsymbol{x}_t\)</span>，基于策略 <span class="math inline">\(\pi(\cdot)\)</span> 选择动作 <span class="math inline">\(a_t\)</span>，该策略定义为从上下文空间到动作空间的确定性映射 <span class="math inline">\(\pi: \mathcal{X} \to \mathcal{A}\)</span>。随后对所有 <span class="math inline">\(t \in  \mathcal{T}\)</span> 收到奖励 <span class="math inline">\(r_t\)</span>。记时刻 <span class="math inline">\(t\)</span> 之前的观测历史为 <span class="math inline">\(\mathcal{H}_{t-1}=\{\boldsymbol{x}_i,a_i,r_i\}_{1\leq i\leq t-1}\)</span>。定义潜在奖励 <span class="math inline">\(R^*(A=a)\)</span> 为给定动作 <span class="math inline">\(A=a\)</span> 时将观测到的奖励。则给定策略 <span class="math inline">\(\pi(\cdot)\)</span> 的价值（Dudík 等，2011）为</p>
+<p><span class="math display">\[
+V(\pi)\equiv \mathbb{E}_{\boldsymbol{X}  \sim P_{\mathcal{X}}}\left[\mathbb{E}\{R^*(A=\pi(\boldsymbol{X} ))\}\right] =(SUTVA/可忽略性)=\mathbb{E}_{\boldsymbol{X}  \sim P_{\mathcal{X}}}\left[\mathbb{E}\{R|\boldsymbol{X}, A =\pi(\boldsymbol{X} )\}\right] =\mathbb{E}_{\boldsymbol{X}  \sim P_{\mathcal{X}}}\left[\mu\{ \boldsymbol{X} ,  \pi(\boldsymbol{X} )\}\right] .
+\]</span></p>
+<p>将最优策略定义为 <span class="math inline">\(\pi^*(\boldsymbol{x}) \equiv argmax_{a\in \mathcal{A}} \mu(\boldsymbol{x },a),   \forall \boldsymbol{x} \in \mathcal{X}\)</span>，即给定上下文 <span class="math inline">\(\boldsymbol{x}\)</span> 时依据条件均值结果函数找出最优动作。于是最优价值定义为 <span class="math inline">\(V^*\equiv V(\pi^*)=\mathbb{E}_{\boldsymbol{X}  \sim P_{\mathcal{X}}}\left[\mu\{ \boldsymbol{X} ,  \pi^*(\boldsymbol{X} )\}\right]\)</span>。为简化表述，下文聚焦两个动作，即 <span class="math inline">\(\mathcal{A}=\{0,1\}\)</span>。此时最优策略为</p>
+<p><span class="math display">\[
+\pi^*(\boldsymbol{x}) \equiv argmax_{a\in \mathcal{A}} \mu(\boldsymbol{x},a) = \mathbb{I}\{\mu(\boldsymbol{x},1)&gt;\mu(\boldsymbol{x},0)\}, \quad \forall \boldsymbol{x} \in \mathcal{X}.
+\]</span></p>
+<p>我们的目标是从某些老虎机算法顺序生成的在线数据中推断最优策略 <span class="math inline">\(\pi^*\)</span> 下的价值。由于最优策略未知，我们基于 <span class="math inline">\(\mathcal{H}_{t}\)</span> 从在线数据中将其估计为 <span class="math inline">\(\widehat{\pi}_t\)</span>。</p>
+<h3 id="探索概率">探索概率</h3>
+<p>接下来量化每一步探索非最优动作的概率。将探索状态定义为 <span class="math inline">\(\mathbb{I}\{a_t\not = \widehat{\pi}_t(\boldsymbol{x}_t )\}\)</span>，指示老虎机算法所采取的动作是否不同于利用历史信息得到的估计最优动作。此处 <span class="math inline">\(\widehat{\pi}_t\)</span> 可视为时刻 <span class="math inline">\(t\)</span> 的贪心策略。于是探索概率定义为</p>
+<p><span class="math display">\[
+\kappa_t(\boldsymbol{x}_t)\equiv  Pr\{a_t\not = \widehat{\pi}_t(\boldsymbol{x}_t )\} =  \mathbb{E} [ \mathbb{I}\{a_t\not = \widehat{\pi}_t(\boldsymbol{x}_t )\}],
+\]</span></p>
+<p>其中最后一项的期望是对 <span class="math inline">\(a_t \in \mathcal{A}\)</span> 与历史 <span class="math inline">\(\mathcal{H}_{t-1}\)</span> 取的。</p>
+<h3 id="双重稳健在线策略评估器-1">双重稳健在线策略评估器</h3>
+<p>与探索概率相对，定义利用概率为</p>
+<p><span class="math display">\[
+Pr\{a_t = \widehat{\pi}_t(\boldsymbol{x}_t )\} = 1-{\kappa}_t (\boldsymbol{x}_t ) =  \mathbb{E}[ \mathbb{I}\{a_t = \widehat{\pi}_t(\boldsymbol{x}_t )\}].
+\]</span></p>
+<p>遵循 Dudík 等（2011）的双重稳健价值估计量，我们提出双重稳健均值结果估计量，作为最优策略下的价值估计量：</p>
+<p>$$ \label{dr_est}</p>
+<p>\widehat{V}<em>T={1\over T }\sum</em>{t=1}^T {\mathbb{I}{a_t=\widehat{\pi}_t(\boldsymbol{x}<em>t )} \over 1-\widehat{\kappa}</em>{t}(\boldsymbol{x}<em>t )} \Big[ r_t -\widehat{\mu}</em>{t-1}{\boldsymbol{x}_t ,\widehat{\pi}_t(\boldsymbol{x}<em>t )}\Big] + \widehat{\mu}</em>{t-1}{\boldsymbol{x}_t ,\widehat{\pi}_t(\boldsymbol{x}_t ) }, $$</p>
+<p>其中 <span class="math inline">\(T\)</span> 为当前/终止时刻，<span class="math inline">\(1-\widehat{\kappa}_{t}(\boldsymbol{x}_t )\)</span> 为给定 <span class="math inline">\(\boldsymbol{x}_t\)</span> 时所选动作 <span class="math inline">\(a_t\)</span> 与估计最优动作之间的匹配概率估计，刻画了利用概率。只要「利用概率模型」或「条件均值结果模型」之一设定正确，该价值估计量对真值的一致性便获得双重保护。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Cai, H., Shen, Y., &amp; Song, R. (2021). Doubly Robust Interval Estimation for Optimal Policy Evaluation in Online Learning. <em>arXiv preprint arXiv:2110.15501</em>.</p>
+<p>[2] Chen, H., Lu, W., &amp; Song, R. (2021). Statistical inference for online decision making: In a contextual bandit setting. <em>Journal of the American Statistical Association</em>, 116(533), 240-255.</p>
+<p>[3] Chen, H., Lu, W., &amp; Song, R. (2021). Statistical inference for online decision making via stochastic gradient descent. <em>Journal of the American Statistical Association</em>, 116(534), 708-719.</p>
+<p>[4] Dudík, M., Langford, J., &amp; Li, L. (2011). Doubly robust policy evaluation and learning. <em>arXiv preprint arXiv:1103.4601</em>.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/75_%E5%8F%8C%E9%87%8D%E7%A8%B3%E5%81%A5%E5%9C%A8%E7%BA%BF%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0%E5%99%A8.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(75);</script>
+</body>
+</html>

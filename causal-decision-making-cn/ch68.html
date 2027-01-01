@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>68 动态品类优化（多项 Logit 老虎机） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 68 章 · 因果策略学习（CPL）· 范式 4：老虎机与在线评估</div>
+<article class="content">
+<h1 id="动态品类优化多项-logit-老虎机">动态品类优化（多项 Logit 老虎机）</h1>
+<p>品类优化（Assortment optimization）[1] 是一个长期存在的问题，旨在求解最有利可图的项目子集，尤其在存在替代效应时更为重要。以动机示例 <strong>推荐系统</strong> 为例：假设有大量商品可供推荐，每件商品都有价格。多项 Logit 老虎机算法旨在在用户每次访问时找出并推荐最优商品列表，最终优化整体收入——它不仅取决于至少一件商品被购买的概率，还取决于所购商品的价格。多项 Logit（MNL）模型 [2] 可以说是刻画用户响应最流行的模型。本教程聚焦 MNL 模型的老虎机版本。</p>
+<h2 id="问题设定">问题设定</h2>
+<p><strong>标准提供方式（Standard Offering）：</strong> 假设在第 <span class="math inline">\(t\)</span> 轮我们需要最多推荐 <span class="math inline">\(K\)</span> 个项目。在品类优化中，智能体提供一个子集（品类）<span class="math inline">\(A_t \in \mathcal{A} = \{A\subseteq[N]:|A|\leq K\}\)</span>，顾客随后从中选择一件，或选择「不购买」（记为项目 <span class="math inline">\(0\)</span>）。令 <span class="math inline">\(\boldsymbol{Y}_t(a)=(Y_{0,t}(a),\cdots,Y_{N,t}(a))^{T}\)</span> 为长度 <span class="math inline">\(N+1\)</span> 的指示向量，若提供动作 <span class="math inline">\(a\)</span> 时项目 <span class="math inline">\(i\)</span> 会被选中，则 <span class="math inline">\(Y_{i,t}(a)=1\)</span>。令 <span class="math inline">\(\boldsymbol{\eta} = (\eta_0, \eta_1, \dots,\eta_{N})^{T}\)</span>，其中 <span class="math inline">\(\eta_k\)</span> 为项目 <span class="math inline">\(k\)</span> 的收入，按惯例 <span class="math inline">\(\eta_0 = 0\)</span>。若在第 <span class="math inline">\(t\)</span> 轮提供动作 <span class="math inline">\(a\)</span>，潜在收入为 <span class="math inline">\(R_t(a) = \sum_{i\in a} Y_{i,t}(a) \eta_{i}\)</span>。在 MNL 老虎机中，每个项目 <span class="math inline">\(i\)</span> 有效用因子 <span class="math inline">\(v_i\)</span>，选择行为由如下多项分布刻画：</p>
+<p>$$ \label{MNLdist}</p>
+<pre><code>\boldsymbol{Y}_t(a) \sim Multinomial(1, \frac{v_i \mathcal{I}(i \in \{0\}\cup a)}{1 + \sum_{j \in a} v_i}),</code></pre>
+<p>$$</p>
+<p>其中约定 <span class="math inline">\(v_0 = 1\)</span>。注意 <span class="math inline">\(v_{i}\)</span> 由项目特定参数 <span class="math inline">\(\theta_{i}\)</span> 经确定性函数决定。</p>
+<p><strong>周期式提供方式（Epoch-type Offering）：</strong> 由于上述标准 MNL 模型下的直接推断难以处理，为提升计算效率，文献 [4,5,7] 引入了基于周期（epoch）的算法结构。具体地，对每个周期 <span class="math inline">\(l\)</span>，持续提供相同品类 <span class="math inline">\(A^l\)</span>，直到出现「不购买」。令 <span class="math inline">\(\theta_i = (v_i+1)^{-1}\)</span>，记若推荐列表 <span class="math inline">\(a\)</span> 时，每个周期中项目 <span class="math inline">\(i \in a\)</span> 的潜在购买次数为 <span class="math inline">\(Y_{i}^l(a)\)</span>。在该设定下容易证明</p>
+<p><span class="math display">\[
+Y_{i}^l(a) \sim Geometric(\theta_i), \forall i \in a,
+\]</span></p>
+<p>于是周期 <span class="math inline">\(l\)</span> 的相应奖励为 <span class="math inline">\(R^l(a) = \sum_{i\in a}Y_{i}^l(a)\eta_{i}\)</span> [4]。</p>
+<p>无论采用哪种提供方式，在每个决策轮 <span class="math inline">\(t\)</span>，当 <span class="math inline">\(v_i\)</span> 已知时，最优品类 <span class="math inline">\(A_{t}\)</span> 均可通过线性规划高效确定 [4]：</p>
+<p><span class="math display">\[
+A_{t} = arg max_{a \in \mathcal{A}} E(R_t(a) \mid\boldsymbol{v})=argmax_{a \in \mathcal{A}} \frac{\sum_{i\in a}\eta_{i}v_{i}}{1+\sum_{j\in a} v_{j}}.
+\]</span></p>
+<h2 id="支持的算法">支持的算法</h2>
+<table>
+<thead>
+<tr>
+<th>算法</th>
+<th><span class="math inline">\(Y_{i,t}\)</span></th>
+<th>是否使用特征</th>
+<th>优点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="http://proceedings.mlr.press/v65/agrawal17a/agrawal17a.pdf">TS_MNL [4]</a></td>
+<td>二值</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://proceedings.neurips.cc/paper/2019/file/36d7534290610d9b7e9abed244dd2f28-Paper.pdf">TS_Contextual_MNL [5]</a></td>
+<td>二值</td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2202.13227.pdf">MTSS_MNL [3]</a></td>
+<td>二值</td>
+<td>✅</td>
+<td>可扩展、稳健、刻画项目间异质性</td>
+</tr>
+</tbody>
+</table>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Pentico, D. W. (2008). The assortment problem: A survey. <em>European Journal of Operational Research</em>, 190(2), 295-309.</p>
+<p>[2] Luce, R. D. (2012). <em>Individual choice behavior: A theoretical analysis</em>. Courier Corporation.</p>
+<p>[3] Wan, R., Ge, L., &amp; Song, R. (2022). Towards Scalable and Robust Structured Bandits: A Meta-Learning Framework. <em>arXiv preprint arXiv:2202.13227</em>.</p>
+<p>[4] Agrawal, S., Avadhanula, V., Goyal, V., &amp; Zeevi, A. (2017, June). Thompson sampling for the mnl-bandit. In <em>Conference on Learning Theory</em> (pp. 76-78). PMLR.</p>
+<p>[5] Oh, M. H., &amp; Iyengar, G. (2019). Thompson sampling for multinomial logit contextual bandits. <em>Advances in Neural Information Processing Systems</em>, 32.</p>
+<p>[6] Agrawal, S., Avadhanula, V., Goyal, V., &amp; Zeevi, A. (2019). Mnl-bandit: A dynamic learning approach to assortment selection. <em>Operations Research</em>, 67(5), 1453-1485.</p>
+<p>[7] Ou, M., Li, N., Zhu, S., &amp; Jin, R. (2018). Multinomial logit bandit with linear utility functions. <em>arXiv preprint arXiv:1805.02971</em>.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/68_%E5%8A%A8%E6%80%81%E5%93%81%E7%B1%BB%E4%BC%98%E5%8C%96_%E5%A4%9A%E9%A1%B9_Logit_%E8%80%81%E8%99%8E%E6%9C%BA.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(68);</script>
+</body>
+</html>

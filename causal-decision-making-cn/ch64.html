@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>64 在线组合优化（组合半老虎机） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 64 章 · 因果策略学习（CPL）· 范式 4：老虎机与在线评估</div>
+<article class="content">
+<h1 id="在线组合优化组合半老虎机">在线组合优化（组合半老虎机）</h1>
+<p>在线组合优化有广泛应用 [1]，包括最大加权匹配、广告投放与新闻页面优化等。同样常见的是，所有被选中的项目都会各自产生一个独立观测，即所谓的<strong>半老虎机（semi-bandit）问题</strong> [2]。以动机示例 <strong>在线广告（Online Ad）</strong> 为例：假设需要决定向哪一组目标客户展示广告，组合半老虎机算法旨在为广告主找出并推荐最优的潜在客户群，最终优化被广告吸引的客户总数。本教程聚焦在线广告这类典型应用场景。</p>
+<h2 id="问题设定">问题设定</h2>
+<p>假设在第 <span class="math inline">\(t\)</span> 轮我们最多需要推荐 <span class="math inline">\(K\)</span> 个项目。形式化地，可行集 <span class="math inline">\(\mathcal{A} \subseteq \{A \subseteq [N] : |A|\leq K\}\)</span> 由满足规模约束及其他应用特定约束的子集组成。智能体依次从 <span class="math inline">\(\mathcal{A}\)</span> 中选择一个子集 <span class="math inline">\(A_t\)</span>，随后对所选集合中的每个项目 <span class="math inline">\(i \in A_t\)</span> 收到一个单独的奖励 <span class="math inline">\(Y_{i, t}\)</span>，总奖励定义为 <span class="math inline">\(R_t = \sum_{i \in A_t} Y_{i,t}\)</span>。令 <span class="math inline">\(Y_{i, t}(a)\)</span> 表示在第 <span class="math inline">\(t\)</span> 轮执行项目列表 <span class="math inline">\(a\)</span> 时，其中项目 <span class="math inline">\(i \in a\)</span> 的潜在结果；类似地，<span class="math inline">\(R_t(a)\)</span> 表示执行列表 <span class="math inline">\(a\)</span> 时将获得的奖励。数学上，对每一轮 <span class="math inline">\(t\)</span>，</p>
+<p>$$ \begin{split}</p>
+<pre><code> Y_{i,t}(a) &amp;\sim \mathcal{P}(\theta_{i}), \forall i \in a,\\
+
+R_t(a) &amp;= \sum_{i \in a} Y_{i,t}(a), 
+
+\end{split}</code></pre>
+<p>$$</p>
+<p>其中 <span class="math inline">\(\mathcal{P}\)</span> 可以是不同分布，例如二值结果下的 <span class="math inline">\(Bernoulli(\theta_i)\)</span>、正态结果下的 <span class="math inline">\(\mathcal{N}(\theta_i, \sigma_2^2)\)</span> 等。</p>
+<p>当每个项目的平均奖励已知时，最优动作可由一个组合优化问题求得，具体形式取决于应用。</p>
+<h2 id="支持的算法">支持的算法</h2>
+<table>
+<thead>
+<tr>
+<th>算法</th>
+<th>奖励</th>
+<th>是否使用特征</th>
+<th>优点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="http://proceedings.mlr.press/v80/wang18a/wang18a.pdf">CombTS [4]</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="http://proceedings.mlr.press/v37/wen15.pdf">CombLinTS [5]</a></td>
+<td></td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2202.13227.pdf">MTSS_Comb [3]</a></td>
+<td>连续</td>
+<td>✅</td>
+<td>可扩展、稳健、刻画项目间异质性</td>
+</tr>
+</tbody>
+</table>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Sankararaman, K. A. (2016). Semi-bandit feedback: A survey of results.</p>
+<p>[2] Chen, W., Wang, Y., and Yuan, Y. (2013). Combinatorial multi-armed bandit: General framework and applications. In <em>International conference on machine learning</em>, pages 151–159. PMLR.</p>
+<p>[3] Wan, R., Ge, L., &amp; Song, R. (2022). Towards Scalable and Robust Structured Bandits: A Meta-Learning Framework. <em>arXiv preprint arXiv:2202.13227</em>.</p>
+<p>[4] Wang, S., &amp; Chen, W. (2018, July). Thompson sampling for combinatorial semi-bandits. In <em>International Conference on Machine Learning</em> (pp. 5114-5122). PMLR.</p>
+<p>[5] Wen, Z., Kveton, B., &amp; Ashkan, A. (2015, June). Efficient learning in large-scale combinatorial semi-bandits. In <em>International Conference on Machine Learning</em> (pp. 1113-1122). PMLR.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/64_%E5%9C%A8%E7%BA%BF%E7%BB%84%E5%90%88%E4%BC%98%E5%8C%96_%E7%BB%84%E5%90%88%E5%8D%8A%E8%80%81%E8%99%8E%E6%9C%BA.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(64);</script>
+</body>
+</html>

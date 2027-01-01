@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>81 MIMIC III（三阶段） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 81 章 · 案例研究</div>
+<article class="content">
+<h1 id="mimic-iii三阶段">MIMIC III（三阶段）</h1>
+<p>在本笔记本中，我们对 MIMIC III 数据进行三阶段分析：先分析中介效应，再评估所关注策略并计算最优策略。依据因果结构学习的结果，此处将 Glucose 与 PaO2_FiO2 视为混杂因子/状态，IV_Input 为动作，SOFA 为中介变量。</p>
+<pre class="python"><code>import pandas as pd
+import pickle
+import numpy as np
+import pandas as pd
+file = open(&#39;mimic3_MDTR_data_dict_3stage_V2.pickle&#39;, &#39;rb&#39;)
+mimic3_MDTR = pickle.load(file)
+state, action, mediator, reward = mimic3_MDTR.values()
+reward.iloc[np.where(reward[&#39;Died_within_48H&#39;]==-1)[0],-1]=0 # change the discrete action to binary
+MDTR_data = pd.read_csv(&#39;mimic3_MDTR_3stage_V2.csv&#39;)
+MDTR_data.iloc[np.where(MDTR_data[&#39;Died_within_48H&#39;]==-1)[0],-1]=0
+MDTR_data.head()</code></pre>
+<h1 id="cel三阶段中介分析">CEL：三阶段中介分析</h1>
+<p>在三阶段设定下，我们比较「在全部三个阶段均给予静脉补液」的目标治疗方案与「不给予任何治疗」的对照方案，分析治疗对研究终点 Died_within_48H 的效应。采用 [1] 提出的基于 Q-learning 的估计量，基于观测数据考察目标方案的自然直接效应与自然间接效应。以下代码块的估计结果汇总如下，括号内为 bootstrap 标准误：</p>
+<table>
+<thead>
+<tr>
+<th>NDE</th>
+<th>NIE</th>
+<th>TE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-.213(.695)</td>
+<td>.156(.647)</td>
+<td>-.057(.284)</td>
+</tr>
+</tbody>
+</table>
+<pre class="python"><code>from causaldm.learners.CEL.MA import Mediated_QLearning
+MediatedQLearn = Mediated_QLearning.Mediated_QLearning()
+N=len(state)
+regime_control = pd.DataFrame({&#39;IV_Input_1&#39;:[0]*N,&#39;IV_Input_2&#39;:[0]*N, &#39;IV_Input_3&#39;:[0]*N}).set_index(state.index)
+regime_target = pd.DataFrame({&#39;IV_Input_1&#39;:[1]*N,&#39;IV_Input_2&#39;:[1]*N, &#39;IV_Input_3&#39;:[1]*N}).set_index(state.index)
+MediatedQLearn.train(state, action, mediator, reward, T=3, dim_state = 2, dim_mediator = 1, 
+                     regime_target = regime_target, regime_control = regime_control,bootstrap = False)
+MediatedQLearn.est_NDE_NIE()
+MediatedQLearn.NIE, MediatedQLearn.NDE, MediatedQLearn.TE</code></pre>
+<pre class="python"><code>MediatedQLearn.train(state, action, mediator, reward, T=3, dim_state = 2, dim_mediator = 1, 
+                     regime_target = regime_target, regime_control = regime_control,bootstrap = True, n_bs = 500)
+MediatedQLearn._predict_value_boots()
+MediatedQLearn.NIE_se, MediatedQLearn.NDE_se, MediatedQLearn.TE_se</code></pre>
+<h2 id="cpl三阶段策略评估">CPL：三阶段策略评估</h2>
+<pre class="python"><code>from causaldm.learners.CPL13.disc import QLearning</code></pre>
+<p>作为示例，我们使用 <strong>Q-learning</strong> 算法基于观测数据评估策略，线性回归模型定义如下：</p>
+<p>$$ Q_1(s,a_1,\boldsymbol{\beta}) = &amp;\beta_{00}+\beta_{01}<em>\textrm{Glucose}<em>1+\beta</em>{02}</em>\textrm{PaO2_FiO2}_1\</p>
+<pre><code>                &amp;I(a_1=1)*\{\beta_{10}+\beta_{11}*\textrm{Glucose}_1+\beta_{12}*\textrm{PaO2_FiO2}_1\},\\</code></pre>
+<p>Q_2(s,a_2,\boldsymbol{\mu}) = &amp;\mu_{00}+\mu_{01}<em>\textrm{Glucose}<em>1+\mu</em>{02}</em>\textrm{PaO2_FiO2}<em>1+\mu</em>{03}*\textrm{SOFA}_1+\</p>
+<pre><code>                &amp;\mu_{04}*\textrm{Glucose}_2+\mu_{05}*\textrm{PaO2_FiO2}_2+\\
+
+                &amp;I(a_2=1)*\{\mu_{10}+\mu_{11}*\textrm{Glucose}_2+\mu_{12}*\textrm{PaO2_FiO2}_2+\mu_{13}*\textrm{SOFA}_1\},\\</code></pre>
+<p>Q_3(s,a_3,\boldsymbol{\theta}) = &amp;\theta_{00}+\theta_{01}<em>\textrm{Glucose}<em>1+\theta</em>{02}</em>\textrm{PaO2_FiO2}<em>1+\theta</em>{03}*\textrm{SOFA}_1+\</p>
+<pre><code>                &amp;\theta_{04}*\textrm{Glucose}_2+\theta_{05}*\textrm{PaO2_FiO2}_2+\theta_{06}*\textrm{SOFA}_2+\\
+
+                &amp;\theta_{07}*\textrm{Glucose}_3+\theta_{08}*\textrm{PaO2_FiO2}_3+\\
+
+                &amp;I(a_2=1)*\{\theta_{10}+\theta_{11}*\textrm{Glucose}_3+\theta_{12}*\textrm{PaO2_FiO2}_3\}</code></pre>
+<p>$$</p>
+<p>使用下面的代码，我们评估了两个目标方案（regimes）。第一个是「在所有阶段均不治疗」的固定治疗方案（Policy1），估计价值为 .8991；另一个是「在所有阶段均给予治疗」的固定治疗方案（Policy2），估计价值为 .8246。因此 Policy2 相对 Policy1 的治疗效应为 -.0745，提示接受静脉补液会提高死亡率。</p>
+<pre class="python"><code>MDTR_data.rename(columns = {&#39;Died_within_48H&#39;:&#39;R&#39;,
+                            &#39;Glucose_1&#39;:&#39;S1_1&#39;, &#39;Glucose_2&#39;:&#39;S1_2&#39;,&#39;Glucose_3&#39;:&#39;S1_3&#39;,
+                            &#39;PaO2_FiO2_1&#39;:&#39;S3_1&#39;, &#39;PaO2_FiO2_2&#39;:&#39;S3_2&#39;,&#39;PaO2_FiO2_3&#39;:&#39;S3_3&#39;,
+                            &#39;SOFA_1&#39;:&#39;S4_1&#39;, &#39;SOFA_2&#39;:&#39;S4_2&#39;, &#39;SOFA_3&#39;:&#39;S4_3&#39;,
+                            &#39;IV_Input_1&#39;:&#39;A1&#39;,&#39;IV_Input_2&#39;:&#39;A2&#39;, &#39;IV_Input_3&#39;:&#39;A3&#39;}, inplace = True)
+R = MDTR_data[&#39;R&#39;] #lower the better
+S = MDTR_data[[&#39;S1_1&#39;,&#39;S1_2&#39;,&#39;S1_3&#39;,&#39;S3_1&#39;,&#39;S3_2&#39;,&#39;S3_3&#39;,&#39;S4_1&#39;,&#39;S4_2&#39;,&#39;S4_3&#39;]]
+A = MDTR_data[[&#39;A1&#39;,&#39;A2&#39;, &#39;A3&#39;]]
+# specify the model you would like to use
+model_info = [{&quot;model&quot;: &quot;R~S1_1+S3_1+A1+S1_1*A1+S3_1*A1&quot;,
+              &#39;action_space&#39;:{&#39;A1&#39;:[0,1]}},
+             {&quot;model&quot;: &quot;R~S1_1+S3_1+S4_1+S1_2+S3_2+A2+S1_2*A2+S3_2*A2+S4_1*A2&quot;,
+              &#39;action_space&#39;:{&#39;A2&#39;:[0,1]}},
+             {&quot;model&quot;: &quot;R~S1_1+S3_1+S4_1+S1_2+S3_2+S4_2+S1_3+S3_3+A3+S1_3*A3+S3_3*A3+S4_2*A3&quot;,
+              &#39;action_space&#39;:{&#39;A3&#39;:[0,1]}}]</code></pre>
+<pre class="python"><code># Evaluating the policy with no treatment
+N=len(S)
+regime = pd.DataFrame({&#39;A1&#39;:[0]*N,
+                      &#39;A2&#39;:[0]*N,
+                     &#39;A3&#39;:[0]*N}).set_index(S.index)
+#evaluate the regime
+QLearn = QLearning.QLearning()
+QLearn.train(S, A, R, model_info, T=3, regime = regime, evaluate = True, mimic3_clip = True)
+QLearn.predict_value(S)</code></pre>
+<pre class="python"><code># Evaluating the policy that gives IV input at both stages
+N=len(S)
+regime = pd.DataFrame({&#39;A1&#39;:[1]*N,
+                      &#39;A2&#39;:[1]*N,
+                     &#39;A3&#39;:[1]*N}).set_index(S.index)
+#evaluate the regime
+QLearn = QLearning.QLearning()
+QLearn.train(S, A, R, model_info, T=3, regime = regime, evaluate = True, mimic3_clip = True)
+QLearn.predict_value(S)</code></pre>
+<h2 id="cpl三阶段策略优化">CPL：三阶段策略优化</h2>
+<p>进一步，为寻找使期望价值最大的最优策略，我们再次使用 <strong>Q-learning</strong> 算法进行策略优化。采用上述回归模型与以下代码，估计得到的最优方案如下：</p>
+<ul>
+<li><p>阶段 1：</p>
+<ol type="1">
+<li><p>若 <span class="math inline">\(.0001*\textrm{Glucose}_1+.0012*\textrm{PaO2_FiO2}_1&gt;.0551\)</span>，推荐 <span class="math inline">\(A=0\)</span>（IV_Input = 0）；</p></li>
+<li><p>否则，推荐 <span class="math inline">\(A=1\)</span>（IV_Input = 1）。</p></li>
+</ol></li>
+<li><p>阶段 2：</p>
+<ol type="1">
+<li><p>若 <span class="math inline">\(.0002*\textrm{Glucose}_2-.00001*\textrm{PaO2_FiO2}_2+.0070*\textrm{SOFA}_1&lt;.0721\)</span>，推荐 <span class="math inline">\(A=0\)</span>（IV_Input = 0）；</p></li>
+<li><p>否则，推荐 <span class="math inline">\(A=1\)</span>（IV_Input = 1）。</p></li>
+</ol></li>
+<li><p>阶段 3：</p>
+<ol type="1">
+<li><p>若 <span class="math inline">\(-.0005*\textrm{Glucose}_2+.0008*\textrm{PaO2_FiO2}_2-.0114*\textrm{SOFA}_2&lt;.2068\)</span>，推荐 <span class="math inline">\(A=0\)</span>（IV_Input = 0）；</p></li>
+<li><p>否则，推荐 <span class="math inline">\(A=1\)</span>（IV_Input = 1）。</p></li>
+</ol></li>
+</ul>
+<p>将该估计最优方案应用于观测数据中的个体，各患者的方案组合汇总如下：</p>
+<table>
+<thead>
+<tr>
+<th># 患者数</th>
+<th>IV_Input 1</th>
+<th>IV_Input 2</th>
+<th>IV_Input 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>23</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>10</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>5</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>估计最优策略的估计价值为 <strong>.9637</strong>。</p>
+<pre class="python"><code># initialize the learner
+QLearn = QLearning.QLearning()
+# train the policy
+QLearn.train(S, A, R, model_info, T=3, mimic3_clip = True)
+# get the summary of the fitted Q models using the following code
+#print(&quot;fitted model Q0:&quot;,QLearn.fitted_model[0].summary())
+#print(&quot;fitted model Q1:&quot;,QLearn.fitted_model[1].summary())
+#4. recommend action
+opt_d = QLearn.recommend_action(S).value_counts()
+#5. get the estimated value of the optimal regime
+V_hat = QLearn.predict_value(S)
+print(&quot;opt_d:&quot;,opt_d)
+print(&quot;opt value:&quot;,V_hat)</code></pre>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Zheng, W., &amp; van der Laan, M. (2017). Longitudinal mediation analysis with time-varying mediators and exposures, with application to survival outcomes. <em>Journal of causal inference</em>, 5(2).</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/81_MIMIC_III_%E4%B8%89%E9%98%B6%E6%AE%B5.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(81);</script>
+</body>
+</html>
