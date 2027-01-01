@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>32 结果加权学习（Outcome Weighted Learning） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 32 章 · 因果策略学习（CPL）· 范式 1：单阶段</div>
+<article class="content">
+<h1 id="结果加权学习outcome-weighted-learning">结果加权学习（Outcome Weighted Learning）</h1>
+<h2 id="主要思路">主要思路</h2>
+<p>策略学习的一个自然想法是：在行为策略表现良好的区域尽量贴近该行为策略。结果加权学习（Outcome Weighted Learning, OWL）正基于类似思想。OWL 最初在 [1] 中针对二值处理提出，并在 [3] 中扩展到多处理情形。OWL 的基础是如下等价关系：最大化 <span class="math inline">\(V(\pi)\)</span> 等价于求解</p>
+<p><span class="math display">\[
+\text{arg min}_{\pi} \mathbb{E}\Big[ \frac{Y_i}{b(A_i|X_i)}\mathbb{I}(A_i \neq \pi(X_i))\Big].
+\]</span></p>
+<p>当 <span class="math inline">\(Y_i\)</span> 非负时，该目标对应一个代价敏感分类（cost-sensitive classification）问题的目标函数，其中 <span class="math inline">\({Y_i}/{b(A_i|X_i)}\)</span> 为权重，<span class="math inline">\(A_i\)</span> 为真实标签，<span class="math inline">\(\pi\)</span> 为待学习分类器。直观上，<span class="math inline">\(Y_i\)</span> 越大意味着权重越大，鼓励策略采取与观测相同的动作；而奖励较小则作用相反。这正是该估计量被称为「结果加权」的原因。<span class="math inline">\(b(A_i|X_i)\)</span> 用于消除抽样偏倚。</p>
+<p>基于该等价关系，OWL 的关键步骤如下：</p>
+<ol type="1">
+<li><p>将数据点 <span class="math inline">\(i\)</span> 的权重估计为 <span class="math inline">\(w_i = (Y_i + c) / b(A_i|X_i)\)</span></p>
+<ol type="1">
+<li><p>其中 <span class="math inline">\(c\)</span> 为常数，使 <span class="math inline">\(Y_i + c\)</span> 全部非负，这是使用代价敏感分类算法所必需的。注意该平移不影响 (1) 的解，但在有限样本下可能造成不稳定。</p></li>
+<li><p>在二值处理下，我们采用 [2] 的方法估计平移常数，从而使算法具有自适应性。</p></li>
+</ol></li>
+<li><p>用用户指定的代价敏感分类器求解策略。理论基于支持向量机（SVM）建立。</p></li>
+</ol>
+<h2 id="演示">演示</h2>
+<pre class="python"><code># A demo with code on how to use the package
+from causaldm.learners.CPL13.disc import OWL
+from causaldm.test import shared_simulation
+from causaldm.test import OWL_simu
+from causaldm.metric import metric
+import numpy as np</code></pre>
+<pre class="python"><code># generate sample data
+instance = OWL_simu.generate_test_case(setup = &#39;case1&#39;, N = 1000, seed = 0, p = 5, sigma = 1)
+X, A, Y = instance[&#39;XAY&#39;]</code></pre>
+<pre class="python"><code># initialize the learner
+owl = OWL.OutcomeWeightedLearning()
+# specify the classifier you would like to use
+from sklearn.svm import LinearSVC, SVC
+from sklearn.model_selection import GridSearchCV, cross_val_score
+clf = SVC(kernel=&#39;linear&#39;) # fit_intercept = True, 
+# Cs = np.logspace(-6, -1, 10)
+# clf = GridSearchCV(estimator=clf, param_grid=dict(C=Cs),
+#                    n_jobs=-1)
+
+# specify the assignment_prob probability, if your data is from an experiment 
+assignment_prob = np.ones(len(A)) / 0.5
+
+# train the policy
+owl.train(X, A, Y, classifier = clf, assignment_prob = assignment_prob)</code></pre>
+<pre class="python"><code># recommend action
+owl.recommend_action(X)[:10]</code></pre>
+<h2 id="稀疏-owl">稀疏 OWL</h2>
+<p>许多应用中特征数量很大。[4] 通过假设稀疏结构（即大多数特征对策略不起作用）将 OWL 扩展到此类场景。在该假设下，[4] 提出惩罚式策略学习器，并证明了其相合性与渐近分布。值得注意的是，该方法还能同时实现变量选择。</p>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Zhao, Yingqi, et al. “Estimating individualized treatment rules using outcome weighted learning.” Journal of the American Statistical Association 107.499 (2012): 1106-1118.</p></li>
+<li><p>Liu, Ying, et al. “Augmented outcome‐weighted learning for estimating optimal dynamic treatment regimens.” Statistics in medicine 37.26 (2018): 3776-3788.</p></li>
+<li><p>Lou, Zhilan, Jun Shao, and Menggang Yu. “Optimal treatment assignment to maximize expected outcome with multiple treatments.” Biometrics 74.2 (2018): 506-516.</p></li>
+<li><p>Song, Rui, et al. “On sparse representation for optimal individualized treatment selection with penalized outcome weighted learning.” Stat 4.1 (2015): 59-68.</p></li>
+</ol>
+<h2 id="a1推导">A1：推导</h2>
+<p><span class="math display">\[
+\begin{aligned}
+V(\pi)
+&amp;= \mathbb{E}_{A_i \sim b(X_i)}\Big[ \frac{\mathbb{I}(A_i = \pi(X_i))}{b(A_i|X_i)}Y_i\Big]\\
+&amp;= \mathbb{E}_{A_i \sim b(X_i)}\Big[ \frac{1 - \mathbb{I}(A_i \neq \pi(X_i))}{b(A_i|X_i)}Y_i\Big]\\
+&amp;= \text{const} - \mathbb{E}_{A_i \sim b(X_i)}\Big[ \frac{\mathbb{I}(A_i \neq \pi(X_i))}{b(A_i|X_i)}Y_i\Big]\\
+&amp;= \text{const} - \mathbb{E}_{A_i \sim b(X_i)}\Big[ \frac{Y_i}{b(A_i|X_i)}\mathbb{I}(A_i \neq \pi(X_i))\Big].
+\end{aligned}
+\]</span></p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/32_%E7%BB%93%E6%9E%9C%E5%8A%A0%E6%9D%83%E5%AD%A6%E4%B9%A0_O-Learning.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(32);</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>56 元老虎机（Meta Bandits） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 56 章 · 因果策略学习（CPL）· 范式 4：老虎机与在线评估</div>
+<article class="content">
+<h1 id="元老虎机meta-bandits">元老虎机（Meta Bandits）</h1>
+<p>近来，一类称为<strong>元老虎机（meta Bandits）</strong> 的新型老虎机学习算法得以发展，它从元学习（meta-learning，又称 <em>学会如何学习</em>）的视角，利用已学信息加速新任务的学习，并在多个任务之间高效共享信息 [1,2,3,4]。现有关于元老虎机的文献大多基于 TS，且均聚焦于在大量相对简单的老虎机任务（如 MAB）之间共享知识。以我们的动机示例之一 <strong>医疗（Healthcare）</strong> 为例：患者需要在若干（即 <span class="math inline">\(K\)</span> 个）治疗方案中学习自己的最优治疗。此处每位患者就是一个任务，而每位患者的学习过程就是一个简单的 <span class="math inline">\(K\)</span> 臂老虎机。记 <span class="math inline">\(\boldsymbol{\mu}_j\)</span> 为 <span class="math inline">\(K\)</span> 维向量，其中 <span class="math inline">\(\mu_{j,a}\)</span> 是任务 <span class="math inline">\(j\)</span> 下动作 <span class="math inline">\(a\)</span> 的期望奖励。我们希望利用与其他患者 <span class="math inline">\(i\)</span> 交互中观测到的信息，帮助学习需要治疗推荐的患者 <span class="math inline">\(j\)</span> 各治疗方案的期望奖励分布。</p>
+<h2 id="问题设定">问题设定</h2>
+<p>设 <span class="math inline">\(N\)</span> 为任务数，<span class="math inline">\(T\)</span> 为每个任务的轮数，<span class="math inline">\(K\)</span> 为臂（待选动作）的个数。智能体可以按任意顺序反复与各任务交互。具体地，对任务 <span class="math inline">\(j\)</span>，在其第 <span class="math inline">\(t\)</span> 个决策点，智能体从动作空间 <span class="math inline">\(\mathcal{A} = \{0,1,\cdots, K-1\}\)</span> 中选择一个臂 <span class="math inline">\(A_{j,t}\)</span>，随后收到环境生成的相应随机奖励 <span class="math inline">\(R_{j,t}\)</span>。记选择臂 <span class="math inline">\(a\)</span> 时将获得的奖励为 <span class="math inline">\(R_{j,t}(a)\)</span>，称之为任务 <span class="math inline">\(i\)</span> 在决策点 <span class="math inline">\(t\)</span> 处臂 <span class="math inline">\(a\)</span> 的<strong>潜在奖励</strong>。与 MAB 问题类似，实际应用中往往缺乏随机变量 <span class="math inline">\(R_{j,t}(a)\)</span> 的奖励分布信息。因此，智能体需要基于收到的反馈学习不同任务和不同臂的奖励分布，最终目标是最大化累积奖励 <span class="math inline">\(\sum_{j=1}^{N}\sum_{t=1}^{T}R_{j,t}\)</span>。</p>
+<p>注意，对任意正整数 <span class="math inline">\(N\)</span>，记集合 <span class="math inline">\(\{1, \dots, N\}\)</span> 为 <span class="math inline">\([N]\)</span>。令 <span class="math inline">\(\mathcal{H}=\{(A_{k}, R_{k}, j(k))\}_{k=1}^n\)</span> 为包含此前 <span class="math inline">\(n\)</span> 轮全部「动作–反馈」元组的观测序列，其中所有任务的数据已合并并重新编号。这里所采取的动作记为 <span class="math inline">\(A_k\)</span>，收到的奖励记为 <span class="math inline">\(R_k\)</span>，<span class="math inline">\(\mathcal{H}\)</span> 中第 <span class="math inline">\(k\)</span> 个元组对应的任务编号记为 <span class="math inline">\(j(k)\)</span>。若存在并被使用了特征信息，则记 <span class="math inline">\(\boldsymbol{s}_j\)</span> 为 <span class="math inline">\(d\)</span> 维的项目特定特征向量，此时 <span class="math inline">\(\mathcal{H}=\{(A_{k}, R_{k}, \boldsymbol{s}_{k}, j(k))\}_{k=1}^n\)</span>。</p>
+<h2 id="真实数据">真实数据</h2>
+<p><strong>1. MovieLens</strong></p>
+<p>MovieLens 是一个帮助用户找到喜爱电影、并对推荐电影打分的网站。<a href="https://grouplens.org/datasets/movielens/1m/">MovieLens 1M 数据集</a> 收集自在线电影推荐实验，被广泛用于生成在线老虎机模拟研究的数据。下面模拟研究的目标是学习不同电影类型的奖励分布，从而向用户推荐最优电影类型以优化累积用户满意度。换言之，每当用户访问网站时，智能体向用户推荐一个电影类型（<span class="math inline">\(A_t\)</span>），随后用户对该类型给出评分（<span class="math inline">\(R_t\)</span>）。我们假设用户满意度完全由评分反映。因此，老虎机算法的最终目标是通过找出并推荐能获得最高评分的最优电影类型，来优化累积评分。本章主要关注前 5 个类型，包括：</p>
+<ul>
+<li><p><strong>喜剧（Comedy）</strong>：<span class="math inline">\(a=0\)</span>，</p></li>
+<li><p><strong>剧情（Drama）</strong>：<span class="math inline">\(a=1\)</span>，</p></li>
+<li><p><strong>动作（Action）</strong>：<span class="math inline">\(a=2\)</span>，</p></li>
+<li><p><strong>惊悚（Thriller）</strong>：<span class="math inline">\(a=3\)</span>，</p></li>
+<li><p><strong>科幻（Sci-Fi）</strong>：<span class="math inline">\(a=4\)</span>。</p></li>
+</ul>
+<p>因此 <span class="math inline">\(K=5\)</span>。对每个用户，可获得包括年龄、性别与职业在内的特征信息：</p>
+<ul>
+<li><p><strong>age</strong>：数值型，从 18 到 56；</p></li>
+<li><p><strong>gender</strong>：二值型，男性 = 1；</p></li>
+<li><p><strong>college/grad student</strong>：二值型，大学生/研究生 = 1；</p></li>
+<li><p><strong>executive/managerial</strong>：二值型，高管/经理 = 1；</p></li>
+<li><p><strong>technician/engineer</strong>：二值型，技术员/工程师 = 1；</p></li>
+<li><p><strong>other</strong>：二值型，属于上述四种职业以外的其他职业 = 1；</p></li>
+<li><p><strong>academic/educator</strong>：若为学者/教育工作者，则上述所有职业相关变量取 0（基线组）。</p></li>
+</ul>
+<p>我们对数据集做了预处理，仅保留拥有至少 500 条记录的用户，得到 <span class="math inline">\(N=175\)</span> 个用户。此外，奖励 <span class="math inline">\(R_t\)</span> 有两种不同类型：</p>
+<ul>
+<li><p><strong>高斯老虎机（Gaussian Bandit）</strong>：<span class="math inline">\(R_t\)</span> 为数值变量，取值于 <span class="math inline">\(\{1,2,3,4,5\}\)</span>，其中 1 表示最不满意、5 表示最满意。</p></li>
+<li><p><strong>伯努利老虎机（Bernoulli Bandit）</strong>：<span class="math inline">\(R_t\)</span> 为二值变量，评分高于 3 时取 1。</p></li>
+</ul>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Kveton, B., Konobeev, M., Zaheer, M., Hsu, C. W., Mladenov, M., Boutilier, C., &amp; Szepesvari, C. (2021, July). Meta-thompson sampling. In <em>International Conference on Machine Learning</em> (pp. 5884-5893). PMLR.</p>
+<p>[2] Hong, J., Kveton, B., Zaheer, M., &amp; Ghavamzadeh, M. (2022, May). Hierarchical bayesian bandits. In <em>International Conference on Artificial Intelligence and Statistics</em> (pp. 7724-7741). PMLR.</p>
+<p>[3] Wan, R., Ge, L., &amp; Song, R. (2021). Metadata-based multi-task bandits with bayesian hierarchical models. <em>Advances in Neural Information Processing Systems</em>, 34, 29655-29668.</p>
+<p>[4] Basu, S., Kveton, B., Zaheer, M., &amp; Szepesvári, C. (2021). No regrets for learning the prior in bandits. <em>Advances in Neural Information Processing Systems</em>, 34, 28029-28041.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/56_%E5%85%83%E8%80%81%E8%99%8E%E6%9C%BA_Meta_Bandits.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(56);</script>
+</body>
+</html>

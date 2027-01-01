@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>47 A-Learning · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 47 章 · 因果策略学习（CPL）· 范式 3：多阶段 DTR</div>
+<article class="content">
+<h1 id="a-learning">A-Learning</h1>
+<h2 id="主要思路">主要思路</h2>
+<p>A-Learning，又称优势学习（Advantage Learning），是学习最优治疗方案的主要方法之一，其思路与 Q-learning 相近。不过，Q-learning 需要设定回归模型来拟合结果期望，而 A-learning 直接对「治疗与对照之间的差异」建模，从而直接给出最优决策。以 <strong>个性化激励（Personalized Incentives）</strong> 为例，A-learning 通过刻画不同 treatments 之间期望投资回报率（<span class="math inline">\(R\)</span>）的差异，为每个用户寻找最优激励（<span class="math inline">\(A\)</span>）。Q-learning 与 A-learning 的详细比较见 [1]；其中 [1] 主要关注二值治疗选项的情形，而多项治疗选项下 A-learning 的完整综述见 [2]。此处遵循 [1] 的算法，考虑基于对比函数（contrast-based）的 A-learning；此外 [3] 还提出了另一种基于遗憾（regret-based）的 A-learning。对传统 A-learning 的一些近期扩展，如深度 A-learning [4] 与高维 A-Learning [5]，将陆续补充。总体而言，A-learning 具有<strong>双重稳健性</strong>：对模型误设不那么敏感，因而更加稳健。</p>
+<p>注意，这里假设动作空间为<strong>二值</strong>（即 0、1）或<strong>多项</strong>（即 0、1、2、3、4，按惯例以 0 表示对照组），且关注的结果 <span class="math inline">\(R\)</span> 为<strong>连续且非负</strong>，其中 <span class="math inline">\(R\)</span> 越大越好。</p>
+<h2 id="算法细节">算法细节</h2>
+<p>假设决策点 <span class="math inline">\(t\)</span> 处有 <span class="math inline">\(m_t\)</span> 个选项，相应的动作空间为 <span class="math inline">\(\mathcal{A}_t=\{0,1,\dots,m_t-1\}\)</span>。在每个决策点 <span class="math inline">\(t\)</span>，基于对比函数的 A-learning 旨在学习并估计对比函数 <span class="math inline">\(C_{tj}(h_{t}), j=1,2,\dots,m_t-1\)</span>。这里 <span class="math inline">\(h_{t}=\{\boldsymbol{S}_{1i},A_{1i},\cdots,\boldsymbol{S}_{ti}\}\)</span> 包含截至第 <span class="math inline">\(t\)</span> 步观测到的全部信息。此外，还需为对照选项（治疗 <span class="math inline">\(0\)</span>）下的条件期望结果 <span class="math inline">\(Q_t(h_t,0)\)</span> 以及倾向性函数 <span class="math inline">\(\omega(h_{t},a_{t})\)</span> 设定模型。具体定义如下：</p>
+<ul>
+<li><p>Q 函数：对最后一步 <span class="math inline">\(T\)</span>，</p>
+<p><span class="math display">\[
+Q_T(h_T,a_{T})=E[R|H_{T}=h_{T}, A_{T}=a_{T}],
+\]</span></p>
+<p>若总步数 <span class="math inline">\(T&gt;1\)</span> 的多阶段情形，对 <span class="math inline">\(t=1,\cdots,T-1\)</span>，</p>
+<p><span class="math display">\[
+Q_t(h_t,a_{t})=E[V_{t+1}|H_{t}=h_{t}, A_{t}=a_{t}],
+\]</span></p>
+<p>其中</p>
+<p><span class="math display">\[
+V_{t}(h_{t}) = \max_{j\in\mathcal{A}_t}Q_{t}(h_t,j)
+\]</span></p>
+<p>或者，利用稍后定义的对比函数 <span class="math inline">\(C_{tj}(h_t)\)</span>，</p>
+<p><span class="math display">\[
+Q_t(h_t,j) = Q_t(h_t,0) + C_{tj}(h_t),\quad j=0,\dots,m_t-1,\quad t=1,\dots,T.
+\]</span></p></li>
+<li><p>对比函数（相对零治疗的最优 blip 函数）</p>
+<p><span class="math display">\[
+C_{tj}(h_t)=Q_t(h_t,j)-Q_t(h_t,0),\quad j=0,\dots,m_t-1,\quad t=1,\dots,T,
+\]</span></p>
+<p>其中 <span class="math inline">\(C_{t0}(h_t) = 0\)</span>。</p></li>
+<li><p>倾向得分</p>
+<p><span class="math display">\[
+\omega_{t}(h_t,a_t)=P(A_t=a_t|H_t=h_t)
+\]</span></p></li>
+<li><p>最优方案</p>
+<p><span class="math display">\[
+d_t^{opt}(h_t)=\arg\max_{j\in\mathcal{A}_t}C_{tj}(h_t)
+\]</span></p></li>
+</ul>
+<p>为求各决策点的最优治疗方案，可采用反向迭代法。</p>
+<p>在决策点 <span class="math inline">\(T\)</span>，与之前单决策点的做法类似，通过联合求解 A.1 中的方程来估计 <span class="math inline">\(\boldsymbol{\psi}_{Tj}\)</span>、<span class="math inline">\(\boldsymbol{\phi}_T\)</span> 与 <span class="math inline">\(\boldsymbol{\gamma}_T\)</span>，并据此计算时刻 <span class="math inline">\(T\)</span> 的最优决策。</p>
+<p>随后，在决策点 <span class="math inline">\(t=T-1,\dots,1\)</span>，采用与决策点 <span class="math inline">\(T\)</span> 相同的技巧，只是把估计方程中的 <span class="math inline">\(R\)</span> 替换为某个伪结果 <span class="math inline">\(\tilde{R}_{t+1,i}\)</span>，使得：</p>
+<p><span class="math display">\[
+\tilde{R}_{ti}=\tilde{R}_{t+1,i}+\max_{j=0,\dots,m_t-1}C_{tj}(h_{ti},\hat{\boldsymbol{\psi}}_{tj})-\sum_{j=1}^{m_k-1}\mathbb{I}\{A_{ti}=j\}C_{tj}(h_{ti},\hat{\boldsymbol{\psi}}_{tj}),
+\]</span></p>
+<p>其中 <span class="math inline">\(\tilde{R}_{T+1,i} = R_{i}\)</span>。</p>
+<p>对 <span class="math inline">\(t=T-1,\cdots,1\)</span> 迭代估计 <span class="math inline">\(\boldsymbol{\psi}_{tj}\)</span>、<span class="math inline">\(\boldsymbol{\phi}_t\)</span> 与 <span class="math inline">\(\boldsymbol{\gamma}_t\)</span>，时刻 <span class="math inline">\(t\)</span> 的最优决策 <span class="math inline">\(d^{opt}_{t}(h_{ti})\)</span> 计算为</p>
+<p><span class="math display">\[
+d^{opt}_{t}(h_{ti})=\arg\max_{j=0,\dots,m_t-1} C_{tj}(h_{ti};\hat{\boldsymbol{\psi}}_{tj}).
+\]</span></p>
+<h2 id="关键步骤">关键步骤</h2>
+<p><strong>策略学习：</strong></p>
+<ol type="1">
+<li><p>在最终决策点 <span class="math inline">\(t=T\)</span>，拟合模型 <span class="math inline">\(\omega_{T}(h_{T},a,\hat{\boldsymbol{\gamma}}_{T})\)</span>，并通过联合求解 A.2 中的方程估计 <span class="math inline">\(\boldsymbol{\psi}_{Tj}\)</span>、<span class="math inline">\(\boldsymbol{\phi}_{T}\)</span>；</p></li>
+<li><p>对每个个体 <span class="math inline">\(i\)</span>，计算伪结果 <span class="math inline">\(\tilde{R}_{Ti}\)</span> 及最优动作 <span class="math inline">\(a_{Ti}\)</span>；</p></li>
+<li><p>对决策点 <span class="math inline">\(t = T-1,\cdots, 1\)</span>：</p>
+<ol type="1">
+<li><p>拟合模型 <span class="math inline">\(\omega_{t}(h_{t},a,\hat{\boldsymbol{\gamma}}_{t})\)</span>，并以伪结果 <span class="math inline">\(\tilde{R}_{t+1}\)</span> 联合求解 A.2 中的方程，估计 <span class="math inline">\(\boldsymbol{\psi}_{tj}\)</span>、<span class="math inline">\(\boldsymbol{\phi}_{t}\)</span>；</p></li>
+<li><p>对每个个体 <span class="math inline">\(i\)</span>，计算伪结果 <span class="math inline">\(\tilde{R}_{ti}\)</span> 及最优动作 <span class="math inline">\(d_t^{opt}(h_ti)\)</span>；</p></li>
+</ol></li>
+</ol>
+<p><strong>策略评估：</strong> 我们采用与策略学习中相同的反向迭代。但这里每一轮的伪结果并非 Q 值的最大值；相反，决策点 <span class="math inline">\(t\)</span> 处的伪结果定义如下：</p>
+<p><span class="math display">\[
+\tilde{R}_{ti}=\tilde{R}_{t+1,i}+C_{tj*}(h_{ti},\hat{\boldsymbol{\psi}}_{tj*})-\sum_{j=1}^{m_k-1}\mathbb{I}\{A_{ti}=j\}C_{tj}(h_{ti},\hat{\boldsymbol{\psi}}_{tj}),
+\]</span></p>
+<p>其中 <span class="math inline">\(j*=d(H_{ti})\)</span>，<span class="math inline">\(d\)</span> 是待评估的固定方案。策略的估计价值为 <span class="math inline">\(\tilde{R}_{1}\)</span> 的均值。</p>
+<p><strong>注</strong>：我们还提供了 bootstrap 选项。具体而言，对给定策略，利用 bootstrap 重抽样得到该方案的估计价值及相应的估计标准误。</p>
+<h2 id="演示代码">演示代码</h2>
+<p>下面展示如何在真实数据上应用该学习器，分别进行策略学习与策略评估。</p>
+<h3 id="1-策略学习">1. 策略学习</h3>
+<pre class="python"><code># A demo with code on how to use the package
+from causaldm.learners.CPL13.disc import ALearning
+from causaldm.test import shared_simulation
+import numpy as np</code></pre>
+<pre class="python"><code>import numpy as np
+import pandas as pd
+dataMDP = pd.read_csv(&quot;dataMDP_feasible.txt&quot;, sep=&#39;,&#39;)
+R = np.array(dataMDP[&#39;Y&#39;])
+S = np.hstack([np.ones((len(R),1)),np.array(dataMDP[[&#39;CD4_0&#39;,&#39;CD4_6&#39;,&#39;CD4_12&#39;]])])
+A = np.array(dataMDP[[&#39;A1&#39;,&#39;A2&#39;,&#39;A3&#39;]])</code></pre>
+<pre class="python"><code>ALearn = ALearning.ALearning()
+model_info = [{&#39;X_prop&#39;: list(range(2)),
+              &#39;X_q0&#39;: list(range(2)),
+               &#39;X_C&#39;:{1:list(range(2))},
+              &#39;action_space&#39;: {&#39;A1&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(3)),
+              &#39;X_q0&#39;: list(range(3)),
+               &#39;X_C&#39;:{1:list(range(3))},
+              &#39;action_space&#39;: {&#39;A2&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(4)),
+              &#39;X_q0&#39;: list(range(4)),
+               &#39;X_C&#39;:{1:list(range(4))},
+              &#39;action_space&#39;: {&#39;A3&#39;:[0,1]}}]
+# train the policy
+ALearn.train(S, A, R, model_info, T=3)</code></pre>
+<pre class="python"><code># recommend action
+opt_d = ALearn.recommend_action(S).head()
+# get the estimated value of the optimal regime
+V_hat = ALearn.predict_value(S)
+print(&quot;fitted contrast model:&quot;,ALearn.fitted_model[&#39;contrast&#39;])
+print(&quot;opt regime:&quot;,opt_d)
+print(&quot;opt value:&quot;,V_hat)</code></pre>
+<pre class="python"><code># Optional: we also provide a bootstrap standard deviaiton of the optimal value estimation
+# Warning: results amay not be reliable
+ALearn = ALearning.ALearning()
+model_info = [{&#39;X_prop&#39;: list(range(2)),
+              &#39;X_q0&#39;: list(range(2)),
+               &#39;X_C&#39;:{1:list(range(2))},
+              &#39;action_space&#39;: {&#39;A1&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(3)),
+              &#39;X_q0&#39;: list(range(3)),
+               &#39;X_C&#39;:{1:list(range(3))},
+              &#39;action_space&#39;: {&#39;A2&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(4)),
+              &#39;X_q0&#39;: list(range(4)),
+               &#39;X_C&#39;:{1:list(range(4))},
+              &#39;action_space&#39;: {&#39;A3&#39;:[0,1]}}]
+ALearn.train(S, A, R, model_info, T=3, bootstrap = True, n_bs = 100)
+fitted_params,fitted_value,value_avg,value_std,params=ALearn.predict_value_boots(S)
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)
+##estimated contrast model at t = 0
+print(&#39;estimated_contrast:&#39;,params[0][&#39;contrast&#39;])</code></pre>
+<h3 id="2-策略评估">2. 策略评估</h3>
+<pre class="python"><code>#specify the fixed regime to be tested
+# For example, regime d = 0 for all subjects
+N, p = S.shape
+ALearn = ALearning.ALearning()
+# regime should be in the same format as A, which is a dict
+regime = pd.DataFrame({&#39;A1&#39;:np.array([0]*N),&#39;A2&#39;:np.array([0]*N),&#39;A3&#39;:np.array([0]*N)})
+model_info = [{&#39;X_prop&#39;: list(range(2)),
+              &#39;X_q0&#39;: list(range(2)),
+               &#39;X_C&#39;:{1:list(range(2))},
+              &#39;action_space&#39;: {&#39;A1&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(3)),
+              &#39;X_q0&#39;: list(range(3)),
+               &#39;X_C&#39;:{1:list(range(3))},
+              &#39;action_space&#39;: {&#39;A2&#39;:[0,1]}},
+             {&#39;X_prop&#39;: list(range(4)),
+              &#39;X_q0&#39;: list(range(4)),
+               &#39;X_C&#39;:{1:list(range(4))},
+              &#39;action_space&#39;: {&#39;A3&#39;:[0,1]}}]
+ALearn.train(S, A, R, model_info, T=3, regime = regime, evaluate = True)
+ALearn.predict_value(S)</code></pre>
+<pre class="python"><code># bootstrap average and the std of estimate value
+ALearn.train(S, A, R, model_info, T=3, regime = regime, evaluate = True, bootstrap = True, n_bs = 200)
+fitted_params,fitted_value,value_avg,value_std,params=ALearn.predict_value_boots(S)
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)</code></pre>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Schulte, P. J., Tsiatis, A. A., Laber, E. B., &amp; Davidian, M. (2014). Q-and A-learning methods for estimating optimal dynamic treatment regimes. <em>Statistical science: a review journal of the Institute of Mathematical Statistics</em>, 29(4), 640.</p></li>
+<li><p>Robins, J. M. (2004). Optimal structural nested models for optimal sequential decisions. In <em>Proceedings of the second seattle Symposium in Biostatistics</em> (pp. 189-326). Springer, New York, NY.</p></li>
+<li><p>Murphy, S. A. (2003). Optimal dynamic treatment regimes. <em>Journal of the Royal Statistical Society: Series B (Statistical Methodology)</em>, 65(2), 331-355.</p></li>
+<li><p>Liang, S., Lu, W., &amp; Song, R. (2018). Deep advantage learning for optimal dynamic treatment regime. <em>Statistical theory and related fields</em>, 2(1), 80-88.</p></li>
+<li><p>Shi, C., Fan, A., Song, R., &amp; Lu, W. (2018). High-dimensional A-learning for optimal dynamic treatment regimes. <em>Annals of statistics</em>, 46(3), 925.</p></li>
+</ol>
+<h2 id="a1">A.1</h2>
+<p>$$ \begin{split}</p>
+<p>\begin{aligned}</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial C_{Tj}(H_{Ti};\boldsymbol{\psi}<em>{Tj})}{\partial \psi</em>{Tj}}{\mathbb{I}{A_{Ti}=j}-\omega_T(H_{Ti},j;\boldsymbol{\gamma}<em>T)}\times \Big{R_i-\sum</em>{j'=1}^{m_T-1} \mathbb{I}{A_{Ti}=j'}C_{Tj'}(H_{Ti};\boldsymbol{\psi}<em>{Tj'})-Q_T(H</em>{Ti},0;\boldsymbol{\phi}_{T})\Big}\right]=0\</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial Q_T(H_{Ti},0;\boldsymbol{\phi}<em>T)}{\partial \boldsymbol{\phi}<em>T}\Big{R_i-\sum</em>{j'=1}^{m_T-1} \mathbb{I}{A</em>{Ti}=j'}C_{Tj'}(H_{Ti};\boldsymbol{\psi}<em>{Tj'})-Q_T(H</em>{Ti},0;\boldsymbol{\phi}_{T})\Big}\right]=0\</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial \omega_T(H_{Ti},j;\boldsymbol{\gamma}<em>T)}{\partial \boldsymbol{\gamma}<em>T}\Big{R_i-\sum</em>{j'=1}^{m_T-1} \mathbb{I}{A</em>{Ti}=j'}C_{Tj'}(H_{Ti};\boldsymbol{\psi}<em>{Tj'})-Q_T(H</em>{Ti},0;\boldsymbol{\phi}_{T})\Big}\right]=0</p>
+<p>\end{aligned}</p>
+<p>\end{split} $$</p>
+<h2 id="a2">A.2</h2>
+<p>$$ \begin{split}</p>
+<p>\begin{aligned}</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial C_{tj}(H_{ti};\boldsymbol{\psi}<em>{tj})}{\partial \boldsymbol{\psi}</em>{tj}}{\mathbb{I}{A_{ti}=j}-\omega_T(H_{ti},j;\boldsymbol{\gamma}<em>t)}\times \Big{\tilde{R}</em>{t+1,i}-\sum_{j'=1}^{m_t-1} \mathbb{I}{A_{ti}=j'}C_{tj'}(H_{ti};\boldsymbol{\psi}<em>{tj'})-Q_t(H</em>{ti},0;\boldsymbol{\phi}_{t})\Big}\right]=0\</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial Q_t(H_{ti},0;\boldsymbol{\phi}<em>t)}{\partial \boldsymbol{\phi}<em>t}\Big{\tilde{R}</em>{t+1,i}-\sum</em>{j'=1}^{m_t-1} \mathbb{I}{A_{ti}=j'}C_{tj'}(H_{ti};\boldsymbol{\psi}<em>{tj'})-Q_t(H</em>{ti},0;\boldsymbol{\phi}_{t})\Big}\right]=0\</p>
+<p>&amp;\sum_{i=1}^n \left[\frac{\partial \omega_t(H_{ti},j;\boldsymbol{\gamma}<em>t)}{\partial \boldsymbol{\gamma}<em>t}\Big{\tilde{R}</em>{t+1,i}-\sum</em>{j'=1}^{m_t-1} \mathbb{I}{A_{ti}=j'}C_{tj'}(H_{ti};\boldsymbol{\psi}<em>{tj'})-Q_t(H</em>{ti},0;\boldsymbol{\phi}_{t})\Big}\right]=0</p>
+<p>\end{aligned}</p>
+<p>\end{split} $$</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/47_A-Learning_%E5%A4%9A%E9%98%B6%E6%AE%B5.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(47);</script>
+</body>
+</html>

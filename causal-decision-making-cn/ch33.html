@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>33 分位数最优治疗方案 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 33 章 · 因果策略学习（CPL）· 范式 1：单阶段</div>
+<article class="content">
+<h1 id="分位数最优治疗方案">分位数最优治疗方案</h1>
+<h2 id="动机">动机</h2>
+<p>除了针对<strong>平均结局</strong>评估目标策略表现或寻找最优治疗方案，将目标自然扩展到探索整个奖励分布也颇有意义的。进行策略评估与优化最直接的方式，是估计 <span class="math inline">\([0,1]\)</span> 内若干分位数水平下的分位数。在以下情形中，仅评估平均结局并不令人满意：</p>
+<ol type="1">
+<li><p><strong>关注的问题可能不限于平均奖励</strong>：例如评估某策略在视频平台上延长用户观看时长的表现时，可能关心该策略在最低 25% 尾部用户上的表现，以提升平台整体渗透率并吸引更多潜在客户。</p></li>
+<li><p><strong>重尾分布</strong>：当奖励分布天然具有重尾时，直接估计（或优化）平均结局的表现可能很不稳定。此时我们希望掌握结局分布的全貌，以便进一步统计推断。</p></li>
+<li><p><strong>偏态分布</strong>：例如评估患者生存时间时，可能更希望考虑能最大化潜在结果分布中位数的治疗方案。</p></li>
+</ol>
+<p>注：<a href="https://link.springer.com/article/10.1007/s12561-013-9103-z">Moodie 等（2014）[2]</a> 中关于离散 Q-learning 的近期工作可先估计概率再反演得到分位数，但简单对累积分布函数求逆可能给分位数估计与优化带来诸多潜在问题。</p>
+<h2 id="主要思路">主要思路</h2>
+<p>近年来，越来越多工作关注分位数意义上的最优治疗方案：在一类可行方案 <span class="math inline">\(\mathbb{D}=\{I(X^T\beta&gt;0):\beta\in \mathbb{B}\}\)</span> 中最大化 <span class="math inline">\(\tau\)</span> 水平分位数，即目标函数为 <span class="math inline">\(\arg\max_{d\in \mathbb{D}}Q_{\tau}(Y^*(d))\)</span>，其中 <span class="math inline">\(Q_{\tau}\)</span> 表示水平 <span class="math inline">\(\tau\)</span> 的分位数。</p>
+<p>估计给定水平 <span class="math inline">\(\tau\)</span> 的分位数有多种方法：直接方法、逆概率估计量与双重稳健估计量。三者之中，双重稳健估计量（或 AIPW 估计量）结合了直接方法与 IPW 估计量的优点：允许模型某一部分误设而仍保持估计相合性。对 AIPW 估计量，分位数可由下式估计：</p>
+<p><span class="math display">\[
+\hat{Q}_{\tau}(\beta)=\frac{1}{n}\sum_{i=1}^n \left[\frac{C_i(\beta)}{\hat{\pi}(X_i,\beta)}\rho_{\tau}(Y_i-a)+\left(1-\frac{C_i(\beta)}{\hat{\pi}(X_i,\beta)}\right)\rho_{\tau}(\hat{Y}_i^{**}-a)\right],
+\]</span></p>
+<p>其中 <span class="math inline">\(\hat{Y}_i^{**}\)</span> 为在遵循某策略 <span class="math inline">\(d(X_i,\beta)\)</span> 时由拟合模型生成的伪结果。</p>
+<p>于是，最大化结局分布特定分位数的最优策略可由 <span class="math inline">\(\arg\max_{\beta\in\mathbb{B}}\hat{Q}_{\tau}(\beta)\)</span> 得到。</p>
+<h2 id="算法">算法</h2>
+<p>该算法主要步骤可概括如下：</p>
+<ul>
+<li><p><strong>步骤 1.</strong> 用任意合适模型拟合以下函数：</p>
+<p>(a). 倾向得分 <span class="math inline">\(\pi(X_i,\beta)\)</span>。通常最简单的方式是使用逻辑回归。</p>
+<p>(b). 处理 <span class="math inline">\(A=1\)</span> 时的结果回归模型。对 <span class="math inline">\((0,1)\)</span> 上的细网格 <span class="math inline">\(\tau\)</span>，估计条件分位数 <span class="math inline">\(Q_{\tau}(Y^*(1)|X)=g(X,\beta_1(\tau))\)</span>，得到 <span class="math inline">\(\hat{\beta}_1(\tau)\)</span>。</p>
+<p>(c). 处理 <span class="math inline">\(A=0\)</span> 时的结果回归模型。对 <span class="math inline">\((0,1)\)</span> 上的细网格 <span class="math inline">\(\tau\)</span>，估计条件分位数 <span class="math inline">\(Q_{\tau}(Y^*(0)|X)=g(X,\beta_0(\tau))\)</span>，得到 <span class="math inline">\(\hat{\beta}_0(\tau)\)</span>。</p></li>
+<li><p><strong>步骤 2.</strong> 从 <span class="math inline">\((0,1)\)</span> 上的均匀分布独立抽取两个随机样本：<span class="math inline">\(\{u_{11},\dots,u_{1n}\}\)</span> 与 <span class="math inline">\(\{u_{01},\dots,u_{0n}\}\)</span>。</p></li>
+<li><p><strong>步骤 3.</strong> 计算 <span class="math inline">\(\hat{Y}^{**}_i=g(X_i,\hat{\beta}_1(u_{1i}))d(X_i,\beta)+g(X_i,\hat{\beta}_0(u_{0i}))(1-d(X_i,\beta))\)</span>，<span class="math inline">\(i=1,\dots,n\)</span>。</p></li>
+<li><p><strong>步骤 4.</strong> 用合适方法求 <span class="math inline">\(\hat{Q}_{\tau}(\beta)\)</span> 的最优 <span class="math inline">\(\beta\)</span>。以下算法采用 Nelder-Mead 方法。</p></li>
+</ul>
+<p>接下来用模拟数据与真实数据展示 <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6223317/pdf/nihms915733.pdf">Wang 等（2018）[1]</a> 中分位数最优治疗方案的表现。</p>
+<h2 id="模拟数据演示">模拟数据演示</h2>
+<h3 id="数据处理">数据处理</h3>
+<pre class="python"><code>import warnings
+warnings.filterwarnings(&#39;ignore&#39;)
+from causaldm._util_causaldm import *
+
+n0 = (10**3)  # the number of samples used to estimate the true reward distribution by MC
+data_sim = get_data_simulation(n0 = n0, seed = 223, policy = &quot;behavior&quot;)
+data_sim</code></pre>
+<h3 id="计算分位数最优治疗方案">计算分位数最优治疗方案</h3>
+<pre class="python"><code># initialize the learner
+from causaldm.learners.CPL13.disc.DR_QuantileOTR import *
+# import os
+# os.chdir(&#39;/Users/alinaxu/Documents/CDM/CausalDM&#39;)
+
+Quantile_OTR=QuantileOTR()
+
+# when a=1, Y ~ 1+x1+2.5*x2
+# when a=0, Y ~ 1-x1+2*x2
+moCondQuant_0 = [&#39;S1&#39;, &#39;S2&#39;]
+moCondQuant_1 = [&#39;S1&#39;, &#39;S2&#39;]</code></pre>
+<pre class="python"><code>coefficient, coef_original_scale, Q_est=Quantile_OTR.DR_Qopt(data=data_sim, tau=0.5, moCondQuant_0=moCondQuant_0, moCondQuant_1=moCondQuant_1,moPropen = &quot;NotBinaryRandom&quot;)</code></pre>
+<pre class="python"><code># the coefficient that maximize the quantile
+coef_original_scale</code></pre>
+<pre class="python"><code># the estimated quantile that corresponds to the optimized coefficient
+Q_est</code></pre>
+<h2 id="真实数据演示">真实数据演示</h2>
+<h3 id="数据处理-1">数据处理</h3>
+<pre class="python"><code># !pip install scikit-uplift
+from sklift.datasets import fetch_hillstrom
+# continuous Y
+data, target, treatment = fetch_hillstrom(target_col=&#39;spend&#39;, return_X_y_t=True)
+data # the raw data</code></pre>
+<pre class="python"><code>np.sum(target!=0) # only 578 samples among a total of 64000 have non-zero spend</code></pre>
+<pre class="python"><code>treatment.replace([&#39;Womens E-Mail&#39;, &#39;No E-Mail&#39;, &#39;Mens E-Mail&#39;],[1, 0, 1], inplace=True) 
+# use pd.concat to join the new columns with your original dataframe
+data = pd.concat([data,pd.get_dummies(data[&#39;zip_code&#39;], prefix=&#39;zip_code&#39;)],axis=1)
+data = pd.concat([data,pd.get_dummies(data[&#39;channel&#39;], prefix=&#39;channel&#39;)],axis=1)
+# now drop the original &#39;country&#39; column (you don&#39;t need it anymore)
+data.drop([&#39;zip_code&#39;],axis=1, inplace=True)
+data.drop([&#39;channel&#39;],axis=1, inplace=True)
+data.drop([&#39;history_segment&#39;],axis=1, inplace=True)
+data.drop([&#39;zip_code_Rural&#39;],axis=1, inplace=True) # Rural as the reference group
+data.drop([&#39;channel_Multichannel&#39;],axis=1, inplace=True) # Multichannel as the reference group 
+
+data_real=data[target&gt;0].copy()
+#X[&#39;Intercept&#39;]=np.ones((len(data),1))
+data_real[&#39;A&#39;]=treatment[target&gt;0]
+data_real[&#39;R&#39;]=target[target&gt;0]
+
+# The final data we will use
+data_real</code></pre>
+<h3 id="计算分位数最优治疗方案-1">计算分位数最优治疗方案</h3>
+<pre class="python"><code># initialize the learner
+Quantile_OTR=QuantileOTR()
+
+moCondQuant_0 = [&#39;recency&#39;, &#39;history&#39;,  &#39;mens&#39;, &#39;womens&#39;,   &#39;newbie&#39;,   &#39;zip_code_Surburban&#39;,   &#39;zip_code_Urban&#39;,   &#39;channel_Phone&#39;,    &#39;channel_Web&#39;]
+moCondQuant_1 = [&#39;recency&#39;, &#39;history&#39;,  &#39;mens&#39;, &#39;womens&#39;,   &#39;newbie&#39;,   &#39;zip_code_Surburban&#39;,   &#39;zip_code_Urban&#39;,   &#39;channel_Phone&#39;,    &#39;channel_Web&#39;]
+
+coefficient, coef_original_scale, Q_est=Quantile_OTR.DR_Qopt(data=data_real, tau=0.5, moCondQuant_0=moCondQuant_0, moCondQuant_1=moCondQuant_1,moPropen = &quot;NotBinaryRandom&quot;)</code></pre>
+<pre class="python"><code># the coefficient that maximize the quantile
+coef_original_scale</code></pre>
+<pre class="python"><code># the estimated quantile that corresponds to the optimized coefficient
+Q_est</code></pre>
+<pre class="python"><code>n, bins, patches = plt.hist(data_real[&#39;R&#39;], bins=100,density=True, facecolor = &quot;blue&quot;,alpha=0.75)
+
+
+plt.xlabel(&#39;R1&#39;)
+plt.ylabel(&#39;Probability&#39;)
+plt.title(&#39;Histogram of Target&#39;)
+plt.xlim(np.min(data_real[&#39;R&#39;]-2), np.max(data_real[&#39;R&#39;]))
+plt.ylim(0, 0.2)
+plt.grid(True)
+plt.show()</code></pre>
+<h1 id="分位数离线策略评估">分位数离线策略评估</h1>
+<p>面对序列决策问题时，评估在智能体上实施给定策略的表现尤为重要。真实场景中，我们希望评估某个固定策略 <span class="math inline">\(\pi\)</span>（即目标策略）的结果，而手头数据往往是离线收集的，且来自另一可能不同的策略 <span class="math inline">\(b\)</span>（即行为策略）。</p>
+<p><a href="https://arxiv.org/abs/2212.14466">Xu 等 2022 [3]</a> 针对序列决策中的分位数离线策略评估（OPE）提出双重稳健推断流程，并研究其渐近性质。特别是，他们采用先进的深度条件生成学习方法处理依赖参数的扰动函数估计。</p>
+<h2 id="主要思路-1">主要思路</h2>
+<p>分位数估计的双重稳健估计量为</p>
+<p><span class="math display">\[
+\hat{\eta}_n=\arg\min_{\eta} \frac{1}{n}\sum_{i=1}^n\left[\frac{C(A_i,X_i)}{\hat{K}_C(X_i)}\rho_{\tau}(Y_i-\eta)+\left(1-\frac{C(A_i,X_i)}{\hat{K}_C(X_i)}\right)\hat{\mathbb{E}}[\rho_{\tau}(\hat{Y}-\eta)|X=X_i,A=\pi(X_i)]\right],
+\]</span></p>
+<p>其中 <span class="math inline">\(\hat{K}_C(X)=\hat{b}(X)\pi(X)+(1-\hat{b}(X))(1-\pi(X))\)</span>，且</p>
+<p><span class="math display">\[
+\hat{\mathbb{E}}[\rho_{\tau}(\hat{Y}-\eta)|A=\pi(X_i),X=X_i]=\frac{1}{M}\sum_{j=1}^M \rho(\hat{Y}_j-\eta),
+\]</span></p>
+<p>其中 <span class="math inline">\(\{\hat{Y}_j\}_{j=1}^M\)</span> 为在给定 <span class="math inline">\(X_i\)</span> 与策略 <span class="math inline">\(\pi\)</span> 下由某估计数据生成模型产生的随机结果。</p>
+<p>在函数 <code>QDR_QOPE()</code> 中，<span class="math inline">\(\hat{Y}\)</span> 由混合密度网络（MDN）估计，倾向得分由梯度提升决策树（GBDT）估计。为进一步减小分位数估计量的偏倚，默认还实现了 5 折交叉拟合。</p>
+<p>下面使用模拟数据与真实数据展示分位数离线策略评估的表现。</p>
+<h2 id="模拟数据演示-1">模拟数据演示</h2>
+<pre class="python"><code>from causaldm.learners.CPL13.disc.DR_QuantileOPE import *
+def pi(X):
+    return 1 # all-1 policy
+Quantile_OTR=QuantileOPE()
+QOPE_est=Quantile_OTR.QDR_QOPE(data=data_sim, pi = pi,tau=0.5)</code></pre>
+<pre class="python"><code>QOPE_est # estimated quantile value at level tau for a given target policy pi</code></pre>
+<h2 id="真实数据演示-1">真实数据演示</h2>
+<pre class="python"><code># initialize the learner
+Quantile_OTR=QuantileOPE()
+def pi(X):
+    return 1 # all-1 policy
+
+QOPE_est=Quantile_OTR.QDR_QOPE(data=data_real, pi = pi, tau=0.5)</code></pre>
+<pre class="python"><code>QOPE_est # estimated quantile value at level tau for a given target policy $\pi$</code></pre>
+<h3 id="参考文献">参考文献</h3>
+<ol type="1">
+<li><p>Lan Wang, Yu Zhou, Rui Song and Ben Sherwood. “Quantile-Optimal Treatment Regimes.” Journal of the American Statistical Association 2018; 113(523): 1243–1254.</p></li>
+<li><p>Moodie, Erica EM, Nema Dean, and Yue Ru Sun. “Q-learning: Flexible learning about useful utilities.” Statistics in Biosciences 6 (2014): 223-243.</p></li>
+<li><p>Xu, Y., Shi, C., Luo, S., Wang, L., &amp; Song, R. (2022). Quantile Off-Policy Evaluation via Deep Conditional Generative Learning. arXiv preprint arXiv:2212.14466.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/33_%E5%88%86%E4%BD%8D%E6%95%B0%E6%9C%80%E4%BC%98%E6%B2%BB%E7%96%97%E6%96%B9%E6%A1%88.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(33);</script>
+</body>
+</html>

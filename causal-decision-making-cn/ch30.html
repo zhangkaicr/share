@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>30 Q-Learning · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 30 章 · 因果策略学习（CPL）· 范式 1：单阶段</div>
+<article class="content">
+<h1 id="q-learning">Q-Learning</h1>
+<h2 id="主要思路">主要思路</h2>
+<p>早在 2000 年代初，Q-learning 作为强化学习的经典方法被引入决策问题 [1]，并衍生出诸多扩展，如惩罚 Q-learning [2]。有限决策点的 Q-learning 本质上是一个回归建模问题：在每个决策点设定结果回归模型。Q-learning 的目标是寻找能使期望奖励最大化的最优策略 <span class="math inline">\(\pi\)</span>。换言之，我们希望基于观测数据训练模型，为每位个体预测最优动作以最大化奖励。例如，在动机示例<strong>个性化激励</strong>中，Q-learning 旨在找到向不同用户分配不同激励（<span class="math inline">\(A\)</span>）以优化投资回报率（<span class="math inline">\(R\)</span>）的最优策略。总体而言，Q-learning 实用且易于理解，可直接套用各种成熟的回归方法。</p>
+<p>注意，这里假设动作空间为<strong>二值</strong>（即 0、1）或<strong>多项</strong>（即 A、B、C、D），目标结局 <span class="math inline">\(R\)</span> 为<strong>连续且非负</strong>，<span class="math inline">\(R\)</span> 越大越好。</p>
+<h2 id="算法细节">算法细节</h2>
+<p>单决策点 Q-learning 主要是一个回归建模问题，核心是找出潜在奖励期望 <span class="math inline">\(R(a)\)</span> 与 <span class="math inline">\(\{\boldsymbol{s},a\}\)</span> 之间的关系。先定义 Q 函数：</p>
+<p><span class="math display">\[
+Q(\boldsymbol{s},a) = E(R(a)|\boldsymbol{S}=\boldsymbol{s}).
+\]</span></p>
+<p><span class="math display">\[
+\text{arg max}_{\pi}Q(\boldsymbol{s}_{i},\pi(\boldsymbol{s}_{i})).
+\]</span></p>
+<h2 id="关键步骤">关键步骤</h2>
+<p><strong>策略学习：</strong></p>
+<ol type="1">
+<li><p>拟合模型 <span class="math inline">\(\hat{Q}(\boldsymbol{s},a,\hat{\boldsymbol{\beta}})\)</span>，可直接用现有方法（如 OLS 等）求解；</p></li>
+<li><p>对每位个体求最优动作 <span class="math inline">\(d^{opt}(\boldsymbol{s}_{i})\)</span>，使 <span class="math inline">\(d^{opt}(\boldsymbol{s}_{i}) = \text{arg max}_{a}\hat{Q}(\boldsymbol{s}_{i},a,\hat{\boldsymbol{\beta}})\)</span>。</p></li>
+</ol>
+<p><strong>策略评估：</strong></p>
+<ol type="1">
+<li><p>基于抽样数据拟合 Q 函数 <span class="math inline">\(\hat{Q}(\boldsymbol{s},a,\hat{\boldsymbol{\beta}})\)</span>；</p></li>
+<li><p>用估计的 Q 函数估计给定方案 <span class="math inline">\(d\)</span> 的价值（即 <span class="math inline">\(V(d)\)</span>）：<span class="math inline">\(\hat{E}(R_{i}[d(\boldsymbol{s}_{i})]) = \hat{Q}(\boldsymbol{s}_{i},d(\boldsymbol{s}_{i}),\hat{\boldsymbol{\beta}})\)</span>，且 <span class="math inline">\(\hat{V}(d) = \frac{1}{N}\sum_{i=1}^{N}\hat{E}(R_{i}[d(\boldsymbol{s}_{i})])\)</span>。</p></li>
+</ol>
+<p><strong>注</strong> 我们还提供 bootstrap 选项。具体地，对给定策略，利用 bootstrap 重抽样获得该方案价值的估计及相应标准误。每一轮 bootstrap 中，先抽取与原数据等量的样本，再基于该样本拟合 Q 函数，最后据估计的 Q 函数评估给定方案的价值。</p>
+<h2 id="演示代码">演示代码</h2>
+<p>下面展示如何在真实数据上应用该学习器分别进行策略学习与策略评估。</p>
+<h3 id="1-策略学习">1. 策略学习</h3>
+<pre class="python"><code># import learner
+from causaldm._util_causaldm import *
+from causaldm.learners.CPL13.disc import QLearning</code></pre>
+<pre class="python"><code># get the data
+S,A,R = get_data(target_col = &#39;spend&#39;, binary_trt = False)</code></pre>
+<pre class="python"><code>#1. specify the model you would like to use
+# If want to include all the variable in S and A with no specific model structure, then use &quot;Y~.&quot;
+# Otherwise, specify the model structure by hand
+# Note: if the action space is not binary, use C(A) in the model instead of A
+model_info = [{&quot;model&quot;: &quot;Y~C(A)*(recency+history)&quot;, #default is add an intercept!!!
+              &#39;action_space&#39;:{&#39;A&#39;:[0,1,2]}}]</code></pre>
+<p>通过指定 model_info，我们假设回归模型为</p>
+<p><span class="math display">\[
+\begin{aligned}
+Q(\boldsymbol{s},a,\boldsymbol{\beta}) &amp;= \beta_{00}+\beta_{01}*recency+\beta_{02}*history\\
+&amp;+I(a=1)*\{\beta_{10}+\beta_{11}*recency+\beta_{12}*history\} \\
+&amp;+I(a=2)*\{\beta_{20}+\beta_{21}*recency+\beta_{22}*history\}
+\end{aligned}
+\]</span></p>
+<pre class="python"><code>#2. initialize the learner
+QLearn = QLearning.QLearning()
+#3. train the policy
+QLearn.train(S, A, R, model_info, T=1)</code></pre>
+<pre class="python"><code>#4. recommend action
+opt_d = QLearn.recommend_action(S).value_counts()
+#5. get the estimated value of the optimal regime
+V_hat = QLearn.predict_value(S)
+print(&quot;fitted model:&quot;,QLearn.fitted_model[0].params)
+print(&quot;opt regime:&quot;,opt_d)
+print(&quot;opt value:&quot;,V_hat)</code></pre>
+<p><strong>解读：</strong> 拟合模型为</p>
+<p><span class="math display">\[
+\begin{aligned}
+Q(\boldsymbol{s},a,\boldsymbol{\beta}) &amp;= 94.20+4.53*recency+0.0005*history\\
+&amp;+I(a=1)*\{23.24-4.15*recency+0.0076*history\} \\
+&amp;+I(a=2)*\{20.61-4.84*recency+0.0004history\}.
+\end{aligned}
+\]</span></p>
+<p>因此，估计的最优方案为：</p>
+<ol type="1">
+<li><p>若 <span class="math inline">\(23.24-4.15*recency+0.0076*history&lt;0\)</span> 且 <span class="math inline">\(20.61-4.84*recency+0.0004history&lt;0\)</span>，推荐 <span class="math inline">\(A=0\)</span>（不发邮件）；</p></li>
+<li><p>否则，若 <span class="math inline">\(23.24-4.15*recency+0.0076*history&gt;20.61-4.84*recency+0.0004history\)</span>，推荐 <span class="math inline">\(A=1\)</span>（女士商品邮件）；</p></li>
+<li><p>否则，推荐 <span class="math inline">\(A=2\)</span>（男士商品邮件）。</p></li>
+</ol>
+<p>该估计最优方案的估计价值为 126.49。</p>
+<pre class="python"><code># Optional: 
+#we also provide a bootstrap standard deviaiton of the optimal value estimation
+# Warning: results amay not be reliable
+QLearn = QLearning.QLearning()
+model_info = [{&quot;model&quot;: &quot;Y~C(A)*(recency+history)&quot;, #default is add an intercept!!!
+              &#39;action_space&#39;:{&#39;A&#39;:[0,1,2]}}]
+QLearn.train(S, A, R, model_info, T=1, bootstrap = True, n_bs = 200)
+fitted_params,fitted_value,value_avg,value_std,params=QLearn.predict_value_boots(S)
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)</code></pre>
+<p><strong>解读：</strong> 基于 200 次 bootstrap 重抽样，‘Value_hat’ 为最优价值的估计，‘Value_std’ 为对应标准误。</p>
+<h4 id="2-策略评估">2. 策略评估</h4>
+<pre class="python"><code>#1. specify the fixed regime to be tested (For example, regime d = &#39;No E-Mail&#39; for all subjects)
+# !! IMPORTANT： index shold be the same as that of the S
+N=len(S)
+regime = pd.DataFrame({&#39;A&#39;:[0]*N}).set_index(S.index)
+#2. evaluate the regime
+QLearn = QLearning.QLearning()
+model_info = [{&quot;model&quot;: &quot;Y~C(A)*(recency+history)&quot;, #default is add an intercept!!!
+              &#39;action_space&#39;:{&#39;A&#39;:[0,1,2]}}]
+QLearn.train(S, A, R, model_info, T=1, regime = regime, evaluate = True)
+QLearn.predict_value(S)</code></pre>
+<p><strong>解读：</strong> 在指定模型下，始终不发邮件（<span class="math inline">\(A=0\)</span>）方案的估计价值为 116.41。</p>
+<pre class="python"><code># Optional: Boostrap
+QLearn.train(S, A, R, model_info, T=1, regime = regime, evaluate = True, bootstrap = True, n_bs = 200)
+fitted_params,fitted_value,value_avg,value_std,params=QLearn.predict_value_boots(S)
+# bootstrap average and the std of estimate value
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)</code></pre>
+<p><strong>解读：</strong> ‘Value_hat’ 为始终不发邮件方案的 bootstrap 估计价值，‘Value_std’ 为相应的 bootstrap 标准误（在指定模型下）。</p>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Murphy, S. A. (2005). A generalization error for Q-learning.</p></li>
+<li><p>Song, R., Wang, W., Zeng, D., &amp; Kosorok, M. R. (2015). Penalized q-learning for dynamic treatment regimens. Statistica Sinica, 25(3), 901.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/30_Q-Learning_%E5%8D%95%E9%98%B6%E6%AE%B5.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(30);</script>
+</body>
+</html>

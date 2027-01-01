@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>53 上下文老虎机（Contextual Bandits） · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 53 章 · 因果策略学习（CPL）· 范式 4：老虎机与在线评估</div>
+<article class="content">
+<h1 id="上下文老虎机contextual-bandits">上下文老虎机（Contextual Bandits）</h1>
+<p>上下文老虎机的主要动机在于：现实应用中通常可以获得上下文信息，例如用户画像（性别、职业）与环境特征（季节、温度等）。尽管奖励分布通常未知，上下文老虎机旨在利用这些上下文信息来辅助学习奖励分布。在经典 MAB 框架的基础上，智能体先观测上下文，再从若干选项中选择一个项目（臂），最后获得所选项目的随机奖励。仍以动机示例 <strong>推荐系统</strong> 为例：假设有若干可推荐的电影类型，且每次用户访问时我们都能获得用户的性别信息。直观上，男性与女性在电影类型偏好上可能不同。因此，上下文老虎机算法旨在研究各电影类型的奖励如何随用户性别而变化，并在每次用户访问时推荐最合适的类型，最终优化整体用户满意度。更多应用场景见 [4]。</p>
+<p>上下文老虎机通常有三大类 [5]：</p>
+<ul>
+<li><p><strong>Lipschitz 上下文老虎机</strong> [6]：假设每个臂的期望奖励关于上下文是 Lipschitz 连续的；</p></li>
+<li><p><strong>线性上下文老虎机</strong> [7]：假设每个臂的期望奖励关于特征向量是线性的；</p></li>
+<li><p><strong>带策略类的上下文老虎机</strong> [8]：不对期望奖励作任何假设，而是给定一组固定的基于上下文的策略，每轮从中挑选最优策略。</p></li>
+</ul>
+<p>本章聚焦线性上下文老虎机，介绍两种经典算法：</p>
+<ul>
+<li><p><strong>LinUCB</strong>[1]，</p></li>
+<li><p><strong>LinTS</strong>[2,3]。</p></li>
+</ul>
+<p>值得注意的是，<strong>线性上下文老虎机</strong> 通常指处理时变上下文问题的算法，而 <strong>随机线性老虎机（Stochastic Linear Bandits）</strong> 则指考虑静态上下文的静态版本。近期的扩展还包括：臂数无限的上下文老虎机、带稀疏性的上下文老虎机，以及非平稳环境中的上下文老虎机。</p>
+<h2 id="问题设定">问题设定</h2>
+<p>设 <span class="math inline">\(T\)</span> 为总轮数，<span class="math inline">\(K\)</span> 为臂（待选动作）的个数。在第 <span class="math inline">\(t = 1, \dots, T\)</span> 轮，智能体首先观测关于环境的特征向量 <span class="math inline">\(\boldsymbol{S}_t\)</span>，然后基于 <span class="math inline">\(\boldsymbol{S}_t\)</span> 选择一个臂，并从环境获得相应的随机奖励 <span class="math inline">\(R_t\)</span>。记选择臂 <span class="math inline">\(a\)</span> 时将获得的奖励为 <span class="math inline">\(R_t(a)\)</span>，称之为臂 <span class="math inline">\(a\)</span> 的<strong>潜在奖励</strong>。由于多数实际应用中随机变量 <span class="math inline">\(R_t(a)\)</span> 的奖励分布未知，智能体需要结合特征信息与收到的反馈来学习每个臂 <span class="math inline">\(a\)</span> 的奖励分布。总体上，目标是找到使累积奖励 <span class="math inline">\(\sum_{t=1}^{T}R_{t}\)</span> 最大化的老虎机算法。</p>
+<h2 id="图结构数据">图结构数据</h2>
+<p><img src="images/CMAB_4e2b591a.png" alt="CMAB.png" /></p>
+<h2 id="真实数据">真实数据</h2>
+<p><strong>1. MovieLens</strong></p>
+<p>MovieLens 是一个帮助用户找到喜爱电影、并对推荐电影打分的网站。<a href="https://grouplens.org/datasets/movielens/1m/">MovieLens 1M 数据集</a> 收集自在线电影推荐实验，被广泛用于生成在线老虎机模拟研究的数据。下面模拟研究的目标是学习不同电影类型的奖励分布，从而向用户推荐最优电影类型以优化累积用户满意度。换言之，每当用户访问网站时，智能体向用户推荐一个电影类型（<span class="math inline">\(A_t\)</span>），随后用户对该类型给出评分（<span class="math inline">\(R_t\)</span>）。我们假设用户满意度完全由评分反映。因此，老虎机算法的最终目标是通过找出并推荐能获得最高评分的最优电影类型，来优化累积评分。本章主要关注前 5 个类型，包括：</p>
+<ul>
+<li><p><strong>喜剧（Comedy）</strong>：<span class="math inline">\(a=0\)</span>，</p></li>
+<li><p><strong>剧情（Drama）</strong>：<span class="math inline">\(a=1\)</span>，</p></li>
+<li><p><strong>动作（Action）</strong>：<span class="math inline">\(a=2\)</span>，</p></li>
+<li><p><strong>惊悚（Thriller）</strong>：<span class="math inline">\(a=3\)</span>，</p></li>
+<li><p><strong>科幻（Sci-Fi）</strong>：<span class="math inline">\(a=4\)</span>。</p></li>
+</ul>
+<p>因此 <span class="math inline">\(K=5\)</span>。对每个用户，可获得包括年龄、性别与职业在内的特征信息：</p>
+<ul>
+<li><p><strong>age</strong>：数值型，从 18 到 56；</p></li>
+<li><p><strong>gender</strong>：二值型，男性 = 1；</p></li>
+<li><p><strong>college/grad student</strong>：二值型，大学生/研究生 = 1；</p></li>
+<li><p><strong>executive/managerial</strong>：二值型，高管/经理 = 1；</p></li>
+<li><p><strong>technician/engineer</strong>：二值型，技术员/工程师 = 1；</p></li>
+<li><p><strong>other</strong>：二值型，属于上述四种职业以外的其他职业 = 1；</p></li>
+<li><p><strong>academic/educator</strong>：若为学者/教育工作者，则上述所有职业相关变量取 0（基线组）。</p></li>
+</ul>
+<p>此外，奖励 <span class="math inline">\(R_t\)</span> 有两种不同类型：</p>
+<ul>
+<li><p><strong>高斯老虎机（Gaussian Bandit）</strong>：<span class="math inline">\(R_t\)</span> 为数值变量，取值于 <span class="math inline">\(\{1,2,3,4,5\}\)</span>，其中 1 表示最不满意、5 表示最满意。</p></li>
+<li><p><strong>伯努利老虎机（Bernoulli Bandit）</strong>：<span class="math inline">\(R_t\)</span> 为二值变量，评分高于 3 时取 1。</p></li>
+</ul>
+<p>下文在高斯老虎机与伯努利老虎机两种设定下，评估所支持算法在 MovieLens 数据集上的经验表现。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Chu, W., Li, L., Reyzin, L., &amp; Schapire, R. (2011, June). Contextual bandits with linear payoff functions. In <em>Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics</em> (pp. 208-214). JMLR Workshop and Conference Proceedings.</p>
+<p>[2] Agrawal, S., &amp; Goyal, N. (2013, May). Thompson sampling for contextual bandits with linear payoffs. In <em>International conference on machine learning</em> (pp. 127-135). PMLR.</p>
+<p>[3] Kveton, B., Zaheer, M., Szepesvari, C., Li, L., Ghavamzadeh, M., &amp; Boutilier, C. (2020, June). Randomized exploration in generalized linear bandits. In <em>International Conference on Artificial Intelligence and Statistics</em> (pp. 2066-2076). PMLR.</p>
+<p>[4] Bouneffouf, D. and Rish, I. (2019). A survey on practical applications of multi-armed and contextual bandits. <em>arXiv preprint arXiv:1904.10040</em>.</p>
+<p>[5] Slivkins, A. (2019). Introduction to multi-armed bandits. <em>Foundations and Trends® in Machine Learning</em>, 12(1-2), 1-286.</p>
+<p>[6] Hazan, E., &amp; Megiddo, N. (2007, June). Online learning with prior knowledge. In <em>International Conference on Computational Learning Theory</em> (pp. 499-513). Springer, Berlin, Heidelberg.</p>
+<p>[7] Li, L., Chu, W., Langford, J., &amp; Schapire, R. E. (2010, April). A contextual-bandit approach to personalized news article recommendation. In <em>Proceedings of the 19th international conference on World wide web</em> (pp. 661-670).</p>
+<p>[8] Auer, P., Cesa-Bianchi, N., Freund, Y., &amp; Schapire, R. E. (2002). The nonstochastic multiarmed bandit problem. <em>SIAM journal on computing</em>, 32(1), 48-77.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/53_%E4%B8%8A%E4%B8%8B%E6%96%87%E8%80%81%E8%99%8E%E6%9C%BA_Contextual_Bandits.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(53);</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>39 无限时域策略评估的重要性采样 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 39 章 · 因果策略学习（CPL）· 范式 2：离线 RL 与 OPE</div>
+<article class="content">
+<h1 id="无限时域策略评估的重要性采样">无限时域策略评估的重要性采样</h1>
+<p>另一类重要方法是重要性采样（importance sampling, IS），亦称逆倾向得分或逆倾向加权方法。IS 在统计学中应用广泛，在恰当处理时间依赖后即可推广到 OPE。</p>
+<p><em><strong>优点</strong></em>：</p>
+<ol type="1">
+<li><p>概念简单、易于实现</p></li>
+<li><p>低偏倚。具体地，当倾向得分已知时，基础版本是无偏的。</p></li>
+</ol>
+<p><em><strong>适用场景</strong></em>：</p>
+<p>由于方差较大且受时域诅咒（curse of horizon）影响，IS 通常在下列问题中表现良好：</p>
+<ol type="1">
+<li><p>时域较短</p></li>
+<li><p>行为策略与目标策略匹配度充分</p></li>
+</ol>
+<h2 id="主要思路">主要思路</h2>
+<p>IS 通过用目标策略与行为策略之间的重要性比率对观测奖励重新加权来估计价值 [Pre00]。为简化起见，假设行为策略 <span class="math inline">\(b\)</span> 已知。</p>
+<p>首先，对每个轨迹指标 <span class="math inline">\(i\)</span> 与任意 <span class="math inline">\(t \in \{0, 1, \dots, T - 1\}\)</span>，定义截至 <span class="math inline">\(t\)</span> 步、目标策略 <span class="math inline">\(\pi\)</span> 相对行为策略 <span class="math inline">\(b\)</span> 的累积<strong>重要性比率</strong>为</p>
+<p><span class="math display">\[
+\rho^i_t = \prod_{t&#39;=0}^{t} \frac{\pi(A_{i,t&#39;}|S_{i,t&#39;})}{b(A_{i,t&#39;}|S_{i,t&#39;})}.
+\]</span></p>
+<p>由于两条策略共享状态转移与奖励生成概率，该比率等于观测到第 <span class="math inline">\(i\)</span> 条轨迹直至时点 <span class="math inline">\(t\)</span> 的概率比。</p>
+<p>标准**（轨迹级）IS** 估计量 [Tho15] 将每条轨迹（及对应的观测累积奖励 <span class="math inline">\(\sum_{t=0}^{T-1} \gamma^t R_{i,t}\)</span>）视为一次实现，并以</p>
+<p><span class="math display">\[
+\hat{\eta}^{\pi}_{IS} = \frac{1}{n} \sum_{i=1}^n \rho^i_T \Big(\sum_{t=0}^{T-1} \gamma^t R_{i,t}\Big)
+\]</span></p>
+<p>估计 <span class="math inline">\(\eta^{\pi}\)</span>。</p>
+<p>相比之下，<strong>逐步 IS</strong> [Tho15] 聚焦对每个即时奖励 <span class="math inline">\(R_{i,t}\)</span> 重新加权，通常比轨迹级 IS 方差更低，定义为</p>
+<p><span class="math display">\[
+\hat{\eta}^{\pi}_{StepIS} = \frac{1}{n} \sum_{i=1}^n \Big[ \sum_{t=0}^{T-1} \rho^i_t  \gamma^t R_{i,t} \Big].
+\]</span></p>
+<p>除这两种 IS 型估计量外，其<strong>自归一化变体</strong>也常被考虑 [JL16]。具体地，定义归一化因子 <span class="math inline">\(\bar{\rho}_t = N^{-1} \sum_{i=1}^N \rho^i_t\)</span>，并将 <span class="math inline">\(\rho^i_t\)</span> 替换为 <span class="math inline">\(\rho^i_t / \bar{\rho}_t\)</span>。所得估计量有偏但相合，且通常比非归一化版本方差更低，体现了偏倚–方差权衡。</p>
+<h2 id="用平稳分布打破时域诅咒">用平稳分布打破时域诅咒</h2>
+<p>传统 IS 方法（及相关 DR 方法）的方差随步数呈指数增长，因此轨迹较长时很快变得不稳定。为规避该问题，<em>Liu 等</em> [LLTZ18] 迈出重要一步：提议利用马尔可夫过程的平稳分布对重要性比率作边缘化。需要假设平稳性假设（SA）：状态过程 <span class="math inline">\(\{S_{i,t}\}_{t \ge 0}\)</span> 严格平稳。</p>
+<p>记 <span class="math inline">\(p_b(s)\)</span> 与 <span class="math inline">\(p_b(s, a)\)</span> 分别为策略 <span class="math inline">\(b\)</span> 下状态与状态–动作对的平稳密度函数。关键观察是：在平稳假设与数据弱相依条件下，可以考虑在每个状态–动作对（而非每条轨迹）上计算重要性比率，从而打破时域诅咒。引入策略 <span class="math inline">\(\pi\)</span> 下的平均访问分布 <span class="math inline">\(d^{\pi}(s)= (1 - \gamma)^{-1} \sum_{t=0}^{+\infty} \gamma^{t} p_t^{\pi}(s)\)</span>，其中 <span class="math inline">\(p_t^{\pi}(s)\)</span> 表示在 <span class="math inline">\(S_{0}\sim \mathbb{G}\)</span> 下遵循策略 <span class="math inline">\(\pi\)</span> 时 <span class="math inline">\(\{S_t = s\}\)</span> 的概率。定义 <span class="math inline">\(\widetilde{\omega}^{\pi}(s) = d^{\pi}(s) / d^{b}(s)\)</span>。因此 <span class="math inline">\(\widetilde{\omega}^{\pi}(s)\)</span> 可理解为重要性比率的边缘化版本。借助与 IS 类似的测度变换技巧，可得关系</p>
+<p><span class="math display">\[
+\eta^{\pi} = \mathbb{E}_{(s,a) \sim p_b(s, a), r \sim \mathcal{R}(\cdot; s, a)} \widetilde{\omega}^{\pi}(s) \frac{\pi(a|s)}{b(a|s)} r.
+\]</span></p>
+<p>据此，将扰动函数替换为估计值，再以 <span class="math inline">\(\{(S_{i,t},A_{i,t},R_{i,t},S_{i,t+1})\}\)</span> 上的经验均值近似期望，即可构造估计量。扰动函数 <span class="math inline">\(\widetilde{\omega}^{\pi}(s)\)</span> 通常通过求解优化问题学习，为节省篇幅此处略去；该优化与下一节将讨论的方法密切相关。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[JL16] Nan Jiang and Lihong Li. Doubly robust off-policy value evaluation for reinforcement learning. In <em>International Conference on Machine Learning</em>, 652–661. PMLR, 2016.</p>
+<p>[LLTZ18] Qiang Liu, Lihong Li, Ziyang Tang, and Dengyong Zhou. Breaking the curse of horizon: infinite-horizon off-policy estimation. In <em>Advances in Neural Information Processing Systems</em>, 5356–5366. 2018.</p>
+<p>[Pre00] Doina Precup. Eligibility traces for off-policy policy evaluation. <em>Computer Science Department Faculty Publication Series</em>, pages 80, 2000.</p>
+<p>[Tho15] Philip S Thomas. Safe reinforcement learning. <em>Doctoral Dissertations at University of Massachusetts Amherst</em>, 2015.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/39_%E6%97%A0%E9%99%90%E6%97%B6%E5%9F%9F%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0%E7%9A%84%E9%87%8D%E8%A6%81%E6%80%A7%E9%87%87%E6%A0%B7.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(39);</script>
+</body>
+</html>

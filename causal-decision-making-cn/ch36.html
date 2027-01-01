@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>36 预备知识：MDP 中的离线策略评估与优化 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 36 章 · 因果策略学习（CPL）· 范式 2：离线 RL 与 OPE</div>
+<article class="content">
+<h1 id="预备知识mdp-中的离线策略评估与优化">预备知识：MDP 中的离线策略评估与优化</h1>
+<p>本节介绍马尔可夫决策过程（MDP）的形式化表述及本章将反复使用的若干概念。我们将在潜在结果框架下展开，它提供了一个独特的因果视角，不同于传统记号 [SB18]，主要依据 <em>Shi 等</em> [SWL+20]。将要讨论的若干假设（如序贯随机化假设）在强化学习文献中往往被隐含使用；将其明确写出，旨在为理论提供更严格的基础，并把强化学习与因果推断文献连接起来。</p>
+<h2 id="潜在结果框架下的马尔可夫决策过程">潜在结果框架下的马尔可夫决策过程</h2>
+<p>作为强化学习的底层数据生成模型，我们考虑无限时域折扣 MDP [Put14]。对任意 <span class="math inline">\(t\ge 0\)</span>，记 <span class="math inline">\(\bar{a}_t=(a_0,a_1,\cdots,a_t)^\top\in \mathcal{A}^{t+1}\)</span> 为截至时刻 <span class="math inline">\(t\)</span> 的处理历史向量。记 <span class="math inline">\(\mathbb{S} \subset \mathbb{R}^d\)</span> 为状态变量支撑集，<span class="math inline">\(S_0\)</span> 为初始状态变量。对任意 <span class="math inline">\((\bar{a}_{t-1},\bar{a}_{t})\)</span>，令 <span class="math inline">\(S_{t}^*(\bar{a}_{t-1})\)</span> 与 <span class="math inline">\(Y_t^*(\bar{a}_t)\)</span> 分别为若智能体遵循处理历史 <span class="math inline">\(\bar{a}_{t}\)</span> 时在时刻 <span class="math inline">\(t\)</span> 会出现的反事实状态与反事实结局。截至时刻 <span class="math inline">\(t\)</span> 的潜在结果集合为</p>
+<p><span class="math display">\[
+W_t^*(\bar{a}_t)=\{S_0,Y_0^*(a_0),S_1^*(a_0),\cdots,S_{t}^*(\bar{a}_{t-1}),Y_t^*(\bar{a}_t)\}.
+\]</span></p>
+<p>令 <span class="math inline">\(W^*=\cup_{t\ge 0,\bar{a}_t\in \{0,1\}^{t+1}} W_t^*(\bar{a}_t)\)</span> 为全部潜在结果的集合。</p>
+<p>确定性策略 <span class="math inline">\(\pi\)</span> 是从状态变量空间到可用动作集合的时间齐次函数。遵循 <span class="math inline">\(\pi\)</span> 时，智能体在每一时刻按 <span class="math inline">\(\pi\)</span> 分配动作。用 <span class="math inline">\(S_t^*(\pi)\)</span> 与 <span class="math inline">\(Y_t^*(\pi)\)</span> 表示若智能体遵循 <span class="math inline">\(\pi\)</span> 时在时刻 <span class="math inline">\(t\)</span> 会出现的相应潜在状态与潜在结局。</p>
+<p>策略 <span class="math inline">\(\pi\)</span> 的优劣由其（状态）价值函数度量：</p>
+<p><span class="math display">\[
+V^{\pi}(s)=\sum_{t\ge 0} \gamma^t \mathbb{E} \{Y_t^*(\pi)|S_0=s\},
+\]</span></p>
+<p>其中 <span class="math inline">\(0&lt;\gamma&lt;1\)</span> 为折扣因子，反映即时与未来结局之间的权衡。价值函数度量若遵循 <span class="math inline">\(\pi\)</span> 时智能体将获得的折扣累积结局。注意此处价值函数的定义与现有文献 [SB18] 略有不同：具体地，<span class="math inline">\(V(\pi;s)\)</span> 通过潜在结果而非观测数据定义。</p>
+<p>类似地，定义 Q 函数：</p>
+<p><span class="math display">\[
+Q^{\pi}(a,s)=\sum_{t\ge 0} \gamma^t \mathbb{E} \{Y_t^*(\pi)|S_0=s, A_0 = a\}.
+\]</span></p>
+<p>最优策略定义为 <span class="math inline">\(\pi^* = \arg \max_{\pi} V^\pi(s), \forall s \in \mathcal{S}\)</span>。</p>
+<p>以下两个假设在强化学习设定中居于核心且独具特色。</p>
+<p><strong>(MA) 马尔可夫假设</strong>：存在马尔可夫转移核 <span class="math inline">\(\mathcal{P}\)</span>，使得对任意 <span class="math inline">\(t\ge 0\)</span>、<span class="math inline">\(\bar{a}_{t}\in \{0,1\}^{t+1}\)</span> 及 <span class="math inline">\(\mathcal{S}\subseteq \mathbb{R}^d\)</span>，有 <span class="math inline">\(\mathbb{P}\{S_{t+1}^*(\bar{a}_{t})\in \mathcal{S}|W_t^*(\bar{a}_t)\}=\mathcal{P}(\mathcal{S};a_t,S_t^*(\bar{a}_{t-1})).\)</span></p>
+<p><strong>(CMIA) 条件均值独立假设</strong>：存在函数 <span class="math inline">\(r\)</span>，使得对任意 <span class="math inline">\(t\ge 0\)</span>、<span class="math inline">\(\bar{a}_{t}\in \{0,1\}^{t+1}\)</span>，有 <span class="math inline">\(\mathbb{E} \{Y_t^*(\bar{a}_t)|S_t^*(\bar{a}_{t-1}),W_{t-1}^*(\bar{a}_{t-1})\}=r(a_t,S_t^*(\bar{a}_{t-1}))\)</span>.</p>
+<p>它们假设 (i) 过程平稳，(ii) 状态变量应包含连接既往处理与当前结局的重要中介变量。这两个条件是大多数 RL 算法实证有效性的核心。具体地，在这两个条件下可证明存在一个时间齐次的平稳最优策略，其价值不逊于任何依赖历史的策略 [Put14]。</p>
+<h2 id="离线策略评估与优化">离线策略评估与优化</h2>
+<p>在离线（off-policy）设定下，观测数据由 <span class="math inline">\(n\)</span> 条独立同分布轨迹 <span class="math inline">\(\{(S_{i,t},A_{i,t},R_{i,t},S_{i,t+1})\}_{0\le t&lt;T_i,1\le i\le n}\)</span> 组成，其中 <span class="math inline">\(T_i\)</span> 为第 <span class="math inline">\(i\)</span> 条轨迹长度。不失一般性，假设 <span class="math inline">\(T_1=\cdots=T_n=T\)</span> 且即时奖励一致有界。该数据集由遵循某平稳策略 <span class="math inline">\(b\)</span>（称为<strong>行为策略</strong>）收集。</p>
+<p><strong>离线策略评估（Off-Policy Evaluation, OPE）。</strong> OPE 的目标是估计给定<em>目标策略</em> <span class="math inline">\(\pi\)</span> 相对于初始状态分布 <span class="math inline">\(\mathbb{G}\)</span> 的价值：</p>
+<p><span class="math display">\[
+\eta^{\pi} = \mathbb{E}_{s \sim \mathbb{G}} V^{\pi}(s).
+\]</span></p>
+<p>由定义直接有 <span class="math inline">\(\eta^{\pi} = \mathbb{E}_{s \sim \mathbb{G}, a \sim \pi(\cdot|s)} Q^{\pi}(a, s)\)</span>。</p>
+<p>除点估计外，许多应用还受益于 <span class="math inline">\(\eta^{\pi}\)</span> 的置信区间。称区间 <span class="math inline">\([\hat{\eta}^{\pi}_l, \hat{\eta}^{\pi}_u]\)</span> 为 <span class="math inline">\(\eta^{\pi}\)</span> 的 <span class="math inline">\((1-\alpha)\)</span>-置信区间，当且仅当对任意 <span class="math inline">\(\alpha \in (0, 1)\)</span> 有 <span class="math inline">\(P(\hat{\eta}^{\pi}_l \le \eta^{\pi} \le \hat{\eta}^{\pi}_u) \ge 1 - \alpha\)</span>。</p>
+<p><strong>离线策略优化（Off-Policy Optimization, OPO）。</strong> OPO 的目标是求解最优策略 <span class="math inline">\(\pi^*\)</span>，换言之，学习一个策略 <span class="math inline">\(\hat{\pi}\)</span> 以最小化遗憾 <span class="math inline">\(\eta^{\pi^*} - \eta^{\hat{\pi}}\)</span>。</p>
+<h2 id="因果可识别性">因果可识别性</h2>
+<p>一般而言，集合 <span class="math inline">\(W^*\)</span> 无法被观测；在时刻 <span class="math inline">\(t\)</span>，我们仅观测到状态–动作–结局三元组 <span class="math inline">\((S_t,A_t,Y_t)\)</span>。对任意 <span class="math inline">\(t\ge 0\)</span>，记 <span class="math inline">\(\bar{A}_t=(A_0,A_1,\cdots,A_t)^\top\)</span> 为观测到的处理历史。与前几章讨论类似，离线策略评估/优化需要特定假设以保证因果可识别性。两个关键假设为：</p>
+<p><strong>(CA) 一致性假设</strong>：对几乎所有情形及所有 <span class="math inline">\(t\ge 0\)</span>，<span class="math inline">\(S_{t+1}=S_{t+1}^*(\bar{A}_{t})\)</span> 且 <span class="math inline">\(Y_t=Y_t^*(\bar{A}_t)\)</span>。</p>
+<p><strong>(SRA) 序贯随机化假设</strong>：<span class="math inline">\(A_t\perp W^*| S_{t}, \{S_j,A_j,Y_j\}_{0\le j&lt;t}\)</span>。</p>
+<p>CA 要求观测到的状态与结局对应于按观测处理历史分配处理的潜在状态与潜在结局。它将 SUTVA 推广到本设定，允许潜在结果依赖既往处理。SRA 蕴含不存在未测量混杂；在在线随机实验（或所有轨迹均由依赖同一状态变量集合的策略收集）中自动成立，因为处理分配机制是预先设定的。在 SRA 中，允许 <span class="math inline">\(A_t\)</span> 依赖观测数据历史 <span class="math inline">\(S_{t}, \{S_j,A_j,Y_j\}_{0\le j&lt;t}\)</span>，因此处理可以自适应选择。</p>
+<p>此外，这两个条件保证 MA 与 CMIA 在观测数据集上同样成立：</p>
+<p><span class="math display">\[
+\begin{aligned}
+P(S_{t+1}\in \mathcal{S}|A_t,S_t,\{S_j,A_j,Y_j\}_{0\le j&lt;t}) &amp;= \mathcal{P}(\mathcal{S};A_t,S_t),\\
+\mathbb{E}(Y_t|A_t,S_t,\{S_j,A_j,Y_j\}_{0\le j&lt;t}) &amp;= r(A_t,S_t).
+\end{aligned}
+\]</span></p>
+<p>因此，<span class="math inline">\(\mathcal{P}\)</span> 对应在给定当前状态–动作对时定义下一状态分布的转移函数，<span class="math inline">\(r\)</span> 对应作为状态–动作对函数的即时奖励条件期望。本章中，我们将在潜在结果与观测变量之间交替使用，不作严格区分。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[Put14] Martin L Puterman. <em>Markov decision processes: discrete stochastic dynamic programming</em>. John Wiley &amp; Sons, 2014.</p>
+<p>[SWL+20] Shi 等（原文参考文献条目缺失期刊信息）。</p>
+<p>[SB18] Richard S Sutton and Andrew G Barto. <em>Reinforcement learning: An introduction</em>. MIT press, 2018.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/36_%E9%A2%84%E5%A4%87%E7%9F%A5%E8%AF%86MDP_%E4%B8%AD%E7%9A%84%E7%A6%BB%E7%BA%BF%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0%E4%B8%8E%E4%BC%98%E5%8C%96.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(36);</script>
+</body>
+</html>

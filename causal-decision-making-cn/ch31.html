@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>31 A-Learning · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 31 章 · 因果策略学习（CPL）· 范式 1：单阶段</div>
+<article class="content">
+<h1 id="a-learning">A-Learning</h1>
+<h2 id="主要思路">主要思路</h2>
+<p>A-Learning（优势学习，Advantage Learning）是学习最优方案的主要方法之一，与 Q-learning 类似。但 Q-learning 需要设定回归模型拟合期望结局，而 A-learning 直接对处理与对照之间的对比（contrast）建模，从而直接给出最优决策。例如在<strong>个性化激励</strong>场景中，A-learning 通过建模不同处理间期望投资回报率（<span class="math inline">\(R\)</span>）的差异，为每位用户寻找最优激励（<span class="math inline">\(A\)</span>）。Q-learning 与 A-learning 的详细比较见 [1]。[1] 主要聚焦二值处理选项，而多处理选项下 A-learning 的完整综述见 [2]。此处沿用 [1] 的算法考虑基于对比的 A-learning；此外 [3] 提出另一种基于遗憾（regret）的 A-learning。对传统 A-learning 的近期扩展，如深度 A-learning [4] 与高维 A-Learning [5]，将陆续补充。总体而言，A-learning 具有双重稳健性，即对模型误设更不敏感、更稳健。</p>
+<p>注意，这里假设动作空间为<strong>二值</strong>（即 0、1）或<strong>多项</strong>（即 0、1、2、3、4，按惯例 0 代表对照组），目标结局 <span class="math inline">\(R\)</span> 为<strong>连续且非负</strong>，<span class="math inline">\(R\)</span> 越大越好。</p>
+<h2 id="算法细节">算法细节</h2>
+<p>假设有 <span class="math inline">\(m\)</span> 个选项，动作空间 <span class="math inline">\(\mathcal{A}=\{0,1,\dots,m-1\}\)</span>。基于对比的 A-learning 顾名思义，旨在学习并估计每个处理 <span class="math inline">\(j=1,2,\cdots, m-1\)</span> 的对比函数 <span class="math inline">\(C_{j}(\boldsymbol{S})\)</span>。此外，若真实值未给定，还需为对照选项（处理 0）的条件期望潜在结局 <span class="math inline">\(Q(\boldsymbol{S},0)\)</span> 以及倾向函数 <span class="math inline">\(\omega(\boldsymbol{S},A)\)</span> 设定模型。详细定义如下。</p>
+<ul>
+<li><p>Q 函数：</p>
+<p><span class="math display">\[
+Q(\boldsymbol{s},a)=E[R(a)|\boldsymbol{S}=\boldsymbol{s}],
+\]</span></p>
+<p>或借助后文定义的对比函数 <span class="math inline">\(C_j(\boldsymbol{S})\)</span> 写作</p>
+<p><span class="math display">\[
+Q(\boldsymbol{s},j) = Q(\boldsymbol{s},0) + C_{j}(\boldsymbol{s}),\quad j=0,\dots,m-1.
+\]</span></p></li>
+<li><p>对比函数（最优 blip-to-zero 函数）</p>
+<p><span class="math display">\[
+C_{j}(\boldsymbol{s})=Q(\boldsymbol{s},j)-Q(\boldsymbol{s},0),\quad j=0,\dots,m-1,
+\]</span></p>
+<p>其中 <span class="math inline">\(C_{0}(\boldsymbol{s}) = 0\)</span>。</p></li>
+<li><p>倾向得分</p>
+<p><span class="math display">\[
+\omega(\boldsymbol{s},a)=P(A=a|\boldsymbol{S}=\boldsymbol{s})
+\]</span></p></li>
+<li><p>最优方案</p>
+<p><span class="math display">\[
+d^{opt}(\boldsymbol{s})=\arg\max_{j\in\mathcal{A}}C_{j}(\boldsymbol{s})
+\]</span></p></li>
+</ul>
+<p>设定模型 <span class="math inline">\(C_{j}(\boldsymbol{s},\boldsymbol{\psi}_{j})\)</span>、<span class="math inline">\(Q(\boldsymbol{s},0,\boldsymbol{\phi})\)</span> 与 <span class="math inline">\(\omega(\boldsymbol{s},a,\boldsymbol{\gamma})\)</span> 后，A-learning 通过 g-estimation 估计 <span class="math inline">\(\boldsymbol{\psi}_{j}\)</span>、<span class="math inline">\(\boldsymbol{\phi}\)</span> 与 <span class="math inline">\(\boldsymbol{\gamma}\)</span>。有了 <span class="math inline">\(\hat{\boldsymbol{\psi}}_{j}\)</span>，即可直接导出最优决策 <span class="math inline">\(d^{opt}(\boldsymbol{s})\)</span>。</p>
+<h2 id="关键步骤">关键步骤</h2>
+<p><strong>策略学习：</strong></p>
+<ol type="1">
+<li><p>拟合模型 <span class="math inline">\(\omega(\boldsymbol{s},a,\boldsymbol{\gamma})\)</span>，可直接用现有方法（如逻辑回归等）求解；</p></li>
+<li><p>代入 <span class="math inline">\(\hat{\boldsymbol{\gamma}}\)</span>，通过联合求解附录 A.1 中的方程估计 <span class="math inline">\(\hat{\boldsymbol{\psi}}_{j}\)</span>；</p></li>
+<li><p>对每位个体求最优动作 <span class="math inline">\(d^{opt}(\boldsymbol{s}_{i})\)</span>，使 <span class="math inline">\(d^{opt}(\boldsymbol{s}_{i}) = \arg\max_{j\in\mathcal{A}}C_{j}(\boldsymbol{s}_i,\hat{\boldsymbol{\psi}_{j}})\)</span>。</p></li>
+</ol>
+<p><strong>策略评估：</strong></p>
+<ol type="1">
+<li><p>基于抽样数据拟合 <span class="math inline">\(\omega(\boldsymbol{s},a,\boldsymbol{\gamma})\)</span>、<span class="math inline">\(\hat{Q}(\boldsymbol{s},0,\hat{\boldsymbol{\beta}})\)</span> 与 <span class="math inline">\(\hat{C}_{j}(\boldsymbol{s},\hat{\boldsymbol{\psi}}_{j})\)</span>；</p></li>
+<li><p>用估计函数估计给定方案 <span class="math inline">\(d\)</span> 的价值：<span class="math inline">\(\hat{R}_{i} = \hat{Q}(\boldsymbol{s}_{i},0,\hat{\boldsymbol{\beta}})+I\{d(\boldsymbol{s}_{i})=j\}\hat{C}_{j}(\boldsymbol{s}_i,\hat{\boldsymbol{\psi}}_{j})\)</span>，估计价值即 <span class="math inline">\(\hat{R}_{i}\)</span> 的均值。</p></li>
+</ol>
+<p><strong>注</strong> 我们还提供 bootstrap 选项。对给定策略，利用有放回重抽样得到与原始数据量相同的样本，基于该样本拟合 <span class="math inline">\(Q(\boldsymbol{s},0)\)</span> 与对比函数，再据此估计给定方案的价值及其标准误。</p>
+<h2 id="演示代码">演示代码</h2>
+<p>下面展示如何在真实数据上应用该学习器分别进行策略学习与策略评估。</p>
+<h3 id="1-策略学习">1. 策略学习</h3>
+<pre class="python"><code># import learner
+from causaldm._util_causaldm import *
+from causaldm.learners.CPL13.disc import ALearning</code></pre>
+<pre class="python"><code># get the data
+S,A,R = get_data(target_col = &#39;spend&#39;, binary_trt = False)</code></pre>
+<pre class="python"><code># transform the data into 2d numpy array
+R = np.array(R)
+S = np.hstack([np.ones((len(S),1)),np.array(S)])# add an intercept column
+A = np.array(A)[:, np.newaxis]</code></pre>
+<pre class="python"><code>#1. specify the model you would like to use
+model_info = [{&#39;X_prop&#39;: [0,1,2], #[0,1,2] here stands for the intercept, recency and history
+              &#39;X_q0&#39;: [0,1,2],
+               &#39;X_C&#39;:{1:[0,1,2],2:[0,1,2]},
+              &#39;action_space&#39;: {&#39;A&#39;:[0,1,2]}}] #A in [0,1,2]</code></pre>
+<p>通过指定 model_info，我们假设如下模型：</p>
+<p><span class="math display">\[
+\begin{aligned}
+Q(\boldsymbol{s},0,\boldsymbol{\phi}) &amp;= \phi_{00}+\phi_{01}*recency+\phi_{02}*history,\\
+C_{0}(\boldsymbol{s},\boldsymbol{\psi}_{0}) &amp;= 0\\
+C_{1}(\boldsymbol{s},\boldsymbol{\psi}_{1}) &amp;= \psi_{10}+\psi_{11}*recency+\psi_{12}*history,\\
+C_{2}(\boldsymbol{s},\boldsymbol{\psi}_{2}) &amp;= \psi_{20}+\psi_{21}*recency+\psi_{22}*history,\\
+\omega(\boldsymbol{s},a=j,\boldsymbol{\gamma}) &amp;= \frac{exp(\gamma_{j0}+\gamma_{j1}*recency+\gamma_{j2}*history)}{\sum_{j=0}^{2}exp(\gamma_{j0}+\gamma_{j1}*recency+\gamma_{j2}*history)},
+\end{aligned}
+\]</span></p>
+<p>其中 <span class="math inline">\(\gamma_{00}=\gamma_{01}=\gamma_{02}=0\)</span>。</p>
+<pre class="python"><code>#2. initialize the learner
+ALearn = ALearning.ALearning()
+#3. train the policy
+ALearn.train(S, A, R, model_info, T=1)</code></pre>
+<pre class="python"><code># recommend action
+opt_d = ALearn.recommend_action(S).value_counts()
+# get the estimated value of the optimal regime
+V_hat = ALearn.predict_value(S)
+print(&quot;fitted contrast model:&quot;,ALearn.fitted_model[&#39;contrast&#39;])
+print(&quot;opt regime:&quot;,opt_d)
+print(&quot;opt value:&quot;,V_hat)</code></pre>
+<p><strong>解读：</strong> 拟合的对比模型为</p>
+<p><span class="math display">\[
+\begin{aligned}
+C_{0}(\boldsymbol{s},\boldsymbol{\psi}_{0}) &amp;= 0\\
+C_{1}(\boldsymbol{s},\boldsymbol{\psi}_{1}) &amp;= 23.39-4.03*recency+.005*history,\\
+C_{2}(\boldsymbol{s},\boldsymbol{\psi}_{2}) &amp;= 21.03-4.71*recency-.003*history,
+\end{aligned}
+\]</span></p>
+<p>因此，估计的最优方案为：</p>
+<ol type="1">
+<li><p>若 <span class="math inline">\(23.39-4.03*recency+.005*history&lt;0\)</span> 且 <span class="math inline">\(21.03-4.71*recency-.003*history&lt;0\)</span>，推荐 <span class="math inline">\(A=0\)</span>（不发邮件）；</p></li>
+<li><p>否则，若 <span class="math inline">\(23.39-4.03*recency+.005*history&gt;21.03-4.71*recency-.003*history\)</span>，推荐 <span class="math inline">\(A=1\)</span>（女士商品邮件）；</p></li>
+<li><p>否则，推荐 <span class="math inline">\(A=2\)</span>（男士商品邮件）。</p></li>
+</ol>
+<p>该估计最优方案的估计价值为 126.19。</p>
+<pre class="python"><code># Optional: 
+#we also provide a bootstrap standard deviaiton of the optimal value estimation
+# Warning: results amay not be reliable
+ALearn = ALearning.ALearning()
+model_info = [{&#39;X_prop&#39;: [0,1,2], #[0,1,2] here stands for the intercept, recency and history
+              &#39;X_q0&#39;: [0,1,2],
+               &#39;X_C&#39;:{1:[0,1,2],2:[0,1,2]},
+              &#39;action_space&#39;: {&#39;A&#39;:[0,1,2]}}] #A in [0,1,2]
+ALearn.train(S, A, R, model_info, T=1, bootstrap = True, n_bs = 100)
+fitted_params,fitted_value,value_avg,value_std,params=ALearn.predict_value_boots(S)
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)</code></pre>
+<p><strong>解读：</strong> 基于 bootstrap 重抽样，‘Value_hat’ 为最优策略的估计价值，‘Value_std’ 为相应标准误。</p>
+<h3 id="2-策略评估">2. 策略评估</h3>
+<pre class="python"><code>#1. specify the fixed regime to be tested
+# For example, regime d = 0 for all subjects
+N=len(S)
+regime = pd.DataFrame({&#39;A&#39;:[0]*N})
+#2. evaluate the regime
+ALearn = ALearning.ALearning()
+model_info = [{&#39;X_prop&#39;: [0,1,2], #[0,1,2] here stands for the intercept, recency and history
+              &#39;X_q0&#39;: [0,1,2],
+               &#39;X_C&#39;:{1:[0,1,2],2:[0,1,2]},
+              &#39;action_space&#39;: {&#39;A&#39;:[0,1,2]}}] #A in [0,1,2]
+ALearn.train(S, A, R, model_info, T=1, regime = regime, evaluate = True)
+ALearn.predict_value(S)</code></pre>
+<p><strong>解读：</strong> 在指定模型下，始终不发邮件（<span class="math inline">\(A=0\)</span>）方案的估计价值为 116.37。</p>
+<pre class="python"><code># bootstrap average and the std of estimate value
+ALearn.train(S, A, R, model_info, T=1, regime = regime, evaluate = True, bootstrap = True, n_bs = 200)
+fitted_params,fitted_value,value_avg,value_std,params=ALearn.predict_value_boots(S)
+print(&#39;Value_hat:&#39;,value_avg,&#39;Value_std:&#39;,value_std)</code></pre>
+<p><strong>解读：</strong> ‘Value_hat’ 为始终不发邮件方案的 bootstrap 估计价值，‘Value_std’ 为相应的 bootstrap 标准误（在指定模型下）。</p>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Schulte, P. J., Tsiatis, A. A., Laber, E. B., &amp; Davidian, M. (2014). Q-and A-learning methods for estimating optimal dynamic treatment regimes. Statistical science: a review journal of the Institute of Mathematical Statistics, 29(4), 640.</p></li>
+<li><p>Robins, J. M. (2004). Optimal structural nested models for optimal sequential decisions. In Proceedings of the second seattle Symposium in Biostatistics (pp. 189-326). Springer, New York, NY.</p></li>
+<li><p>Murphy, S. A. (2003). Optimal dynamic treatment regimes. Journal of the Royal Statistical Society: Series B (Statistical Methodology), 65(2), 331-355.</p></li>
+<li><p>Liang, S., Lu, W., &amp; Song, R. (2018). Deep advantage learning for optimal dynamic treatment regime. Statistical theory and related fields, 2(1), 80-88.</p></li>
+<li><p>Shi, C., Fan, A., Song, R., &amp; Lu, W. (2018). High-dimensional A-learning for optimal dynamic treatment regimes. Annals of statistics, 46(3), 925.</p></li>
+</ol>
+<h2 id="a1">A.1</h2>
+<p><span class="math display">\[
+\begin{split}
+\begin{aligned}
+&amp;\sum_{i=1}^n \frac{\partial C_{j}(\boldsymbol{S}_{i};\boldsymbol{\psi}_{j})}{\partial \boldsymbol{\psi}_{j}}\{\mathbb{I}\{A_{i}=j\}-\omega(\boldsymbol{S}_{i},j;\hat{\boldsymbol{\gamma}})\}\times \Big\{R_i-\sum_{j&#39;=1}^{m-1} \mathbb{I}\{A_{i}=j&#39;\}C_{j&#39;}(\boldsymbol{S}_{i;\boldsymbol{\psi}_{j&#39;}})-Q(\boldsymbol{S}_{i},0;\boldsymbol{\phi})\Big\}=0\\
+&amp;\sum_{i=1}^n \frac{\partial Q(\boldsymbol{S}_{i},0;\boldsymbol{\phi})}{\partial \boldsymbol{\phi}}\Big\{R_i-\sum_{j&#39;=1}^{m-1} \mathbb{I}\{A_{i}=j&#39;\}C_{j&#39;}(\boldsymbol{S}_{i};\boldsymbol{\psi}_{j&#39;}) Q(\boldsymbol{S}_{i},0;\boldsymbol{\phi})\Big\}=0
+\end{aligned}
+\end{split}
+\]</span></p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/31_A-Learning_%E5%8D%95%E9%98%B6%E6%AE%B5.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(31);</script>
+</body>
+</html>

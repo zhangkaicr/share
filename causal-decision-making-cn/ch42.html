@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>42 强化学习中的动态中介分析 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 42 章 · 因果策略学习（CPL）· 范式 2：离线 RL 与 OPE</div>
+<article class="content">
+<h1 id="强化学习中的动态中介分析">强化学习中的动态中介分析</h1>
+<p>尽管现有大多数工作聚焦单一暴露或有限数量处理的中介分析，但越来越多的应用（如移动健康）中处理是随时间序贯分配的，决策时点众多。为在无限时域下学习此类设定中的中介效应，[1] 提议在强化学习框架下构建中介分析。基于新引入的「中介化 MDP」数据结构（如下图），[1] 设计出平均处理效应的<strong>四重分解</strong>，同时涵盖长期与短期的直接/间接效应，并按离线策略评估（OPE）文献的标准方法，为每个效应成分提供直接估计量、IPW 估计量与多重稳健估计量。</p>
+<p><img src="images/Proposed_MDP_1b2a4ea5.jpg" alt="Mediated MDP 结构" /></p>
+<h2 id="主要思路">主要思路</h2>
+<p>[1] 的核心是平均处理效应的<strong>四重效应分解</strong>。记 <span class="math inline">\(\pi_e\)</span> 为感兴趣的处理策略，<span class="math inline">\(\pi_e(a|S_t = s) = P^{\pi_e}(A_t=a|S_t=s)\)</span>；<span class="math inline">\(\pi_0\)</span> 为对照策略。记 <span class="math inline">\(E^{\pi}[\cdot]\)</span> 为策略 <span class="math inline">\(\pi\)</span> 下随机变量的期望，则平均处理效应定义为</p>
+<p><span class="math display">\[
+\textrm{ATE($\pi_e,\pi_0$)}=\lim_{T\to \infty} \frac{1}{T}\sum_{t=0}^{T-1} \textrm{TE$_t$($\pi_e,\pi_0$)},
+\]</span></p>
+<p>其中 <span class="math inline">\(\textrm{TE}_t(\pi_e,\pi_0) = E^{\pi_e}[R_t] - E^{\pi_0}[R_t]\)</span>。先将 <span class="math inline">\(\textrm{TE}_t(\pi_e,\pi_0)\)</span> 分解为四个效应成分：<span class="math inline">\(\textrm{TE}_t(\pi_e,\pi_0) = \textrm{IDE}_t(\pi_e,\pi_0)+\textrm{IME}_t(\pi_e,\pi_0)+\textrm{DDE}_t(\pi_e,\pi_0)+\textrm{DME}_t(\pi_e,\pi_0)\)</span>，其中：i) <span class="math inline">\(\textrm{IDE}_t\)</span> 量化处理对近端结局 <span class="math inline">\(R_t\)</span> 的直接效应；ii) <span class="math inline">\(\textrm{IME}_t\)</span> 评估由 <span class="math inline">\(M_t\)</span> 中介的间接效应；iii) <span class="math inline">\(\textrm{DDE}_t\)</span> 量化既往动作如何直接影响当前结局；iv) <span class="math inline">\(\textrm{DME}_t\)</span> 度量由既往中介变量传递的既往处理间接效应。</p>
+<p>对 <span class="math inline">\(t\)</span> 求平均，得到 ATE 的四重分解：<span class="math inline">\(\textrm{ATE}(\pi_e,\pi_0) = \textrm{IDE}(\pi_e,\pi_0) + \textrm{IME}(\pi_e,\pi_0) + \textrm{DDE}(\pi_e,\pi_0) + \textrm{DME}(\pi_e,\pi_0)\)</span>。以 <span class="math inline">\(t=1\)</span> 为例，从动作到 <span class="math inline">\(R_1\)</span> 的完整因果图如下：</p>
+<p><img src="images/2-stage_0c0a737f.png" alt="两阶段因果图" /></p>
+<ul>
+<li><p><span class="math inline">\(\textrm{IDE}_1\)</span> 度量沿路径 <span class="math inline">\(A_1\to R_1\)</span> 的因果效应；</p></li>
+<li><p><span class="math inline">\(\textrm{IME}_1\)</span> 对应沿路径 <span class="math inline">\(A_1\to M_1 \to R_1\)</span> 的效应；</p></li>
+<li><p><span class="math inline">\(\textrm{DDE}_1\)</span> 捕捉沿路径 <span class="math inline">\(A_0\to S_1\to\{A_1, M_1\}\to R_1\)</span> 的因果效应；</p></li>
+<li><p><span class="math inline">\(\textrm{DME}_1\)</span> 考虑路径 <span class="math inline">\(A_0\to M_0 \to S_1 \to \{A_1, M_1\} \to R_1\)</span>。</p></li>
+</ul>
+<p>在一致性、序贯随机化与正性三个标准假设下，每个效应成分均可识别。遵循 OPE 中的标准方法，[1] 为各成分给出了直接估计量、IPW 估计量与多重稳健估计量，我们的包也提供了相应实现。</p>
+<h2 id="演示代码">演示代码</h2>
+<h3 id="载入观测数据">载入观测数据</h3>
+<pre class="python"><code>import pandas as pd
+import numpy as np
+import pickle
+file = open(&#39;mimic3_MRL_data_dict_V2.pickle&#39;, &#39;rb&#39;)
+mimic3_MRL = pickle.load(file)
+mimic3_MRL[&#39;reward&#39;] = [1 if r == 0 else r for r in mimic3_MRL[&#39;reward&#39;]]
+mimic3_MRL[&#39;reward&#39;] = [0 if r == -1 else r for r in mimic3_MRL[&#39;reward&#39;]]
+MRL_df = pd.read_csv(&#39;mimic3_MRL_df_V2.csv&#39;)
+MRL_df.iloc[np.where(MRL_df[&#39;Died_within_48H&#39;]==0)[0],-1]=1
+MRL_df.iloc[np.where(MRL_df[&#39;Died_within_48H&#39;]==-1)[0],-1]=0
+MRL_df[MRL_df.icustayid==1006]</code></pre>
+<h3 id="导入学习器">导入学习器</h3>
+<pre class="python"><code>from causaldm.learners.CEL.MA import ME_MDP</code></pre>
+<h3 id="指定对照策略与目标策略">指定对照策略与目标策略</h3>
+<pre class="python"><code># Control Policy
+def control_policy(state = None, dim_state=None, action=None, get_a = False):
+    # fixed policy with fixed action 0
+    if get_a:
+        action_value = np.array([0])
+    else:
+        state = np.copy(state).reshape(-1,dim_state)
+        NT = state.shape[0]
+        if action is None:
+            action_value = np.array([0]*NT)
+        else:
+            action = np.copy(action).flatten()
+            if len(action) == 1 and NT&gt;1:
+                action = action * np.ones(NT)
+            action_value = 1-action
+    return action_value
+def target_policy(state, dim_state = 1, action=None):
+    state = np.copy(state).reshape((-1, dim_state))
+    NT = state.shape[0]
+    pa = 1 * np.ones(NT)
+    if action is None:
+        if NT == 1:
+            pa = pa[0]
+            prob_arr = np.array([1-pa, pa])
+            action_value = np.random.choice([0, 1], 1, p=prob_arr)
+        else:
+            raise ValueError(&#39;No random for matrix input&#39;)
+    else:
+        action = np.copy(action).flatten()
+        action_value = pa * action + (1-pa) * (1-action)
+    return action_value</code></pre>
+<h3 id="指定超参数">指定超参数</h3>
+<pre class="python"><code>dim_state=2
+dim_mediator = 1
+MCMC = 50
+truncate = 50
+problearner_parameters = {&quot;splitter&quot;:[&quot;best&quot;,&quot;random&quot;], &quot;max_depth&quot; : range(1,50)},
+ratio_ndim = 10
+scaler = &#39;Identity&#39;
+method = &quot;Robust&quot;
+seed = 0
+r_model = &quot;OLS&quot;
+Q_settings = {&#39;scaler&#39;: &#39;Identity&#39;,&#39;product_tensor&#39;: False, &#39;beta&#39;: 3/7, 
+              &#39;include_intercept&#39;: False, 
+              &#39;penalty&#39;: 10**(-4),&#39;d&#39;: 2, &#39;min_L&#39;: 5, &#39;t_dependent_Q&#39;: False}</code></pre>
+<h3 id="定义估计函数">定义估计函数</h3>
+<pre class="python"><code>Robust_est = ME_MDP.evaluator(mimic3_MRL, r_model = r_model,
+                     problearner_parameters = problearner_parameters,
+                     ratio_ndim = ratio_ndim, truncate = truncate, l2penalty = 10**(-4),
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = dim_state, dim_mediator = dim_mediator, 
+                     Q_settings = Q_settings,
+                     MCMC = MCMC,
+                     seed = seed, nature_decomp = True, method = method)
+Robust_est.estimate_DE_ME()</code></pre>
+<h3 id="获取各效应成分的估计">获取各效应成分的估计</h3>
+<pre class="python"><code>Robust_est.est_IDE, Robust_est.IME, Robust_est.DDE, Robust_est.DME, Robust_est.TE</code></pre>
+<h3 id="获取各效应成分的标准误">获取各效应成分的标准误</h3>
+<pre class="python"><code>Robust_est.IDE_se, Robust_est.IME_se, Robust_est.DDE_se, Robust_est.DME_se, Robust_est.TE_se</code></pre>
+<p><strong>解读</strong>：我们分析了「始终给予静脉补液」的目标策略相对于「始终不给予静脉补液」的对照策略的平均处理效应（ATE）。采用 [1] 提出的多重稳健估计量，将 ATE 分解为四个成分：即时自然直接效应（INDE）、即时自然中介效应（INME）、延迟自然直接效应（DNDE）与延迟自然中介效应（DNME），并分别估计，结果汇总如下表（括号内为标准误）。</p>
+<table>
+<thead>
+<tr>
+<th>INDE</th>
+<th>INME</th>
+<th>DNDE</th>
+<th>DNME</th>
+<th>ATE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-.0181(.0059)</td>
+<td>.0061(.0021)</td>
+<td>-.0049(.0028)</td>
+<td>-.0002(.0011)</td>
+<td>-.0171(.0058)</td>
+</tr>
+</tbody>
+</table>
+<p>具体而言，目标策略的 ATE 显著为负，效应量为 .0171。进一步看，DNME 与 DNDE 不显著，而 INDE 与 INME 均具统计显著性。结合效应量可得出结论：平均处理效应主要直接来自目标处理策略所采取的动作，而可归因于中介变量的部分可忽略不计。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Ge, L., Wang, J., Shi, C., Wu, Z., &amp; Song, R. (2023). A Reinforcement Learning Framework for Dynamic Mediation Analysis. arXiv preprint arXiv:2301.13348.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/42_%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0%E4%B8%AD%E7%9A%84%E4%B8%AD%E4%BB%8B%E5%88%86%E6%9E%90.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(42);</script>
+</body>
+</html>

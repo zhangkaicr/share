@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>40 无限时域策略评估的双重稳健估计 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 40 章 · 因果策略学习（CPL）· 范式 2：离线 RL 与 OPE</div>
+<article class="content">
+<h1 id="无限时域策略评估的双重稳健估计">无限时域策略评估的双重稳健估计</h1>
+<p>第三类是双重稳健（DR）方法，它结合 DM 与 IS 以实现低方差与低偏倚。DR 技术同样在统计学中得到广泛研究。</p>
+<p><em><strong>优点</strong></em>：</p>
+<ol type="1">
+<li><p>双重稳健性：只要其中一个成分相合即相合</p></li>
+<li><p>当两个成分均有良好收敛速率时，收敛速度快</p></li>
+</ol>
+<p><em><strong>适用场景</strong></em>：</p>
+<p>在 MDP 设定下，由于 IS 成分带来较大方差与时域诅咒，据观察，DR [VLJY19] 在下列情形通常优于 DM：</p>
+<ol type="1">
+<li><p>时域较短</p></li>
+<li><p>策略匹配充分</p></li>
+<li><p>Q 函数模型可能存在显著偏倚</p></li>
+</ol>
+<h2 id="主要思路">主要思路</h2>
+<p>在 OPE 中，DR 估计量首先需要一个 Q 函数估计 <span class="math inline">\(\widehat{Q}\)</span>，可通过文献中多种方法学习，如 FQE。记相应的 plug-in V 函数估计为 <span class="math inline">\(\widehat{V}\)</span>。随后将这些估计量按通常由 Bellman 方程启发的形式与重要性比率结合：</p>
+<p><span class="math display">\[
+Q^\pi(a, s) = \mathbb{E}^\pi \Big(R_t + \gamma Q^\pi(A_{t + 1}, S_{t+1})  \Big| A_t = a, S_t = s \Big). \tag{1}
+\]</span></p>
+<p>例如，基于<strong>逐步 IS</strong>，Thomas 与 Brunskill [TB16] 提议构造估计量</p>
+<p><span class="math display">\[
+\hat{\eta}^{\pi}_{StepDR} = \frac{1}{n} \sum_{i=1}^n \widehat{V}(S_{i,0}) + 
+\frac{1}{n} \sum_{i=1}^n \sum_{t=0}^{T - 1} \rho^i_t  \gamma^t \Big[
+R_{i,t} - \widehat{Q}(A_{i,t}, S_{i,t}) + \gamma \widehat{V}(S_{i,t + 1})
+\Big].
+\]</span></p>
+<p>自归一化版本可类似构造 [TB16]。</p>
+<p>除将 DR 技术直接用于价值估计量外，还可利用递归形式对 Q 或 V 函数递归去偏。例如 Jiang 与 Li [JL16] 考虑如下估计量：令 <span class="math inline">\(\widehat{V}_{DR}^T = 0\)</span>，对 <span class="math inline">\(t = T - 1, \dots, 0\)</span> 递归定义</p>
+<p><span class="math display">\[
+\widehat{V}_{DR}^t = \frac{1}{n} \sum_{i=1}^n \Big\{ \widehat{V}(S_{i,t}) + \rho^i_t \big[R_{i,t} + \gamma \widehat{V}_{DR}^{t+1}(S_{i,t + 1}) - \widehat{Q}(A_{i,t}, S_{i,t})\big] \Big\}.
+\]</span></p>
+<p>最终价值估计量定义为 <span class="math inline">\(\widehat{V}_{DR}^0\)</span>。</p>
+<p>「双重稳健」之名反映：只要两个成分之一相合，DR 估计量通常即相合，因而对模型误设具有双重稳健性。此外，在渐近意义上，DR 估计量的偏倚与方差通常不高于其各成分。然而与标准 IS 方法类似，标准 DR 估计量同样依赖逐步重要性比率，因此在长时域下会遭受巨大方差。</p>
+<h2 id="基于平稳分布的双重强化学习">基于平稳分布的双重强化学习</h2>
+<p>为避免时域诅咒，文献中提出了若干基于平稳分布方法的扩展。例如 <em>Tang 等</em> [TFL+19] 设计了 DR 版本；<em>Uehara 等</em> [UHJ19] 提议直接学习单一扰动函数 <span class="math inline">\(\widetilde{\xi}^{\pi}(s,a) \equiv \widetilde{\omega}^{\pi}(s) [\pi(a|s) / b(a|s)]\)</span>，而非分别学习 <span class="math inline">\(\widetilde{\omega}^{\pi}(s)\)</span> 与 <span class="math inline">\(b\)</span>。</p>
+<p>沿此路线，Kallus 与 Uehara [KU19] 近期提出一种先进方法——<strong>双重强化学习（double reinforcement learning, DRL）</strong>，达到 OPE 的半参数效率界。DRL 属于双重稳健型方法。</p>
+<p>首先定义目标策略 <span class="math inline">\(\pi\)</span> 下的边缘化密度比：</p>
+<p><span class="math display">\[
+\omega^{\pi}(a,s)=\frac{(1-\gamma)\sum_{t=0}^{+\infty} \gamma^{t} p_t^{\pi}(a,s)}{p_b(a, s)},
+\]</span></p>
+<p>其中 <span class="math inline">\(p_t^{\pi}(a, s)\)</span> 表示在 <span class="math inline">\(S_{0}\sim \mathbb{G}\)</span> 下遵循策略 <span class="math inline">\(\pi\)</span> 时 <span class="math inline">\(\{S_t = s, A_t = a\}\)</span> 的概率；<span class="math inline">\(p_b(s, a)\)</span> 为策略 <span class="math inline">\(b\)</span> 下状态–动作对的平稳密度函数。</p>
+<p>设 <span class="math inline">\(\widehat{Q}\)</span> 与 <span class="math inline">\(\widehat{\omega}\)</span> 分别为 <span class="math inline">\(Q^{\pi}\)</span> 与 <span class="math inline">\(\omega^{\pi}\)</span> 的估计。DRL 对每个 <span class="math inline">\((i,t)\)</span> 以双重稳健方式构造：</p>
+<p><span class="math display">\[
+\begin{aligned}
+\psi_{i,t}
+&amp;\equiv \frac{1}{1-\gamma}\widehat{\omega}(A_{i,t},S_{i,t})\{R_{i,t} 
+-\widehat{Q}(A_{i,t},S_{i,t})
++\gamma \mathbb{E}_{a \sim \pi(\cdot| S_{i,t+1})}\widehat{Q}(a, S_{i,t+1})\}\\
+&amp;+ \mathbb{E}_{s \sim \mathbb{G}, a \sim \pi(\cdot| s)}\widehat{Q}(a, s).
+\end{aligned}
+\]</span></p>
+<p>由此得到价值估计量</p>
+<p><span class="math display">\[
+\widehat{\eta}_{\tiny{\textrm{DRL}}}=\frac{1}{nT}\sum_{i=1}^n\sum_{t=0}^{T-1} \psi_{i,t}.
+\]</span></p>
+<p>可以证明，当 <span class="math inline">\(\widehat{Q}\)</span> 或 <span class="math inline">\(\widehat{\omega}\)</span> 之一相合时 <span class="math inline">\(\widehat{\eta}_{\tiny{\textrm{DRL}}}\)</span> 即相合，因而具有双重稳健性。此外，在温和条件下可证明 <span class="math inline">\(\sqrt{nT} (\widehat{\eta}_{\tiny{\textrm{DRL}}} - \eta^{\pi})\)</span> 弱收敛于均值为 0、方差为 <span class="math inline">\(\sigma^2\)</span> 的正态分布，其中</p>
+<p><span class="math display">\[
+\sigma^2 = 
+\frac{1}{(1-\gamma)^2}\mathbb{E} \Big[ 
+\omega^{\pi}(A, S) \{R + \gamma V^{\pi}(S&#39;) - Q^{\pi}(A,S)\}
+\Big]^2,
+\]</span></p>
+<p>期望对由 <span class="math inline">\(b\)</span> 生成的过程 <span class="math inline">\(\{(S_t,A_t,R_t,S_{t+1})\}_{t\ge 0}\)</span> 在平稳分布下的元组取。该渐近方差被证明是无限时域 OPE 的半参数效率界 [KU19]，粗略而言意味着该算法在统计上最为有效。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[JL16] Nan Jiang and Lihong Li. Doubly robust off-policy value evaluation for reinforcement learning. In <em>International Conference on Machine Learning</em>, 652–661. PMLR, 2016.</p>
+<p>[KU19] Nathan Kallus and Masatoshi Uehara. Efficiently breaking the curse of horizon in off-policy evaluation with double reinforcement learning. <em>arXiv preprint arXiv:1909.05850</em>, 2019.</p>
+<p>[TFL+19] Ziyang Tang, Yihao Feng, Lihong Li, Dengyong Zhou, and Qiang Liu. Doubly robust bias reduction in infinite horizon off-policy estimation. In <em>International Conference on Learning Representations</em>. 2019.</p>
+<p>[TB16] Philip Thomas and Emma Brunskill. Data-efficient off-policy policy evaluation for reinforcement learning. In <em>International Conference on Machine Learning</em>, 2139–2148. 2016.</p>
+<p>[UHJ19] Masatoshi Uehara, Jiawei Huang, and Nan Jiang. Minimax weight and q-function learning for off-policy evaluation. <em>arXiv preprint arXiv:1910.12809</em>, 2019.</p>
+<p>[VLJY19] Cameron Voloshin, Hoang M Le, Nan Jiang, and Yisong Yue. Empirical study of off-policy policy evaluation for reinforcement learning. <em>arXiv preprint arXiv:1911.06854</em>, 2019.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/40_%E6%97%A0%E9%99%90%E6%97%B6%E5%9F%9F%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0%E7%9A%84%E5%8F%8C%E9%87%8D%E7%A8%B3%E5%81%A5%E4%BC%B0%E8%AE%A1.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(40);</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>41 深度去偏离线策略评估 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 41 章 · 因果策略学习（CPL）· 范式 2：离线 RL 与 OPE</div>
+<article class="content">
+<h1 id="深度去偏离线策略评估">深度去偏离线策略评估</h1>
+<p>双重稳健方法利用重要性加权降低直接方法的偏倚。然而在复杂 RL 问题中，要满足产生有效推断所需的收敛速率条件仍具挑战。本部分介绍一种<strong>深度去偏（deeply-debiasing）流程</strong> [SWCS21]，在最小条件下提供有效推断。我们在平稳无限时域设定下呈现该方法，向其他 RL 设定的扩展十分直接。</p>
+<p><em><strong>优点</strong></em>：</p>
+<ul>
+<li><p>对相依数据具有理论有效性</p></li>
+<li><p>统计有效：可避免时域诅咒并达到半参数效率界</p></li>
+<li><p>对模型误设与扰动估计量较慢的收敛速率具有稳健性</p></li>
+</ul>
+<h2 id="主要思路">主要思路</h2>
+<p>DRL 等双重稳健估计量及其 Wald 型置信区间的渐近有效性，要求两个扰动函数估计量 <span class="math inline">\(\widehat{Q}\)</span> 与 <span class="math inline">\(\widehat{\omega}\)</span> 均以快于 <span class="math inline">\((nT)^{-1/4}\)</span> 的速率收敛。一旦该假设被违反，所得置信区间便无法达到名义覆盖率。在复杂 RL 任务中，鉴于 Q 函数与设计函数建模的维度与复杂度，这一要求很容易被违背，示例见 <em>Shi 等</em> [SWCS21]。</p>
+<p>DRL 的这一局限促使我们思考如何在更弱、实践上更可行的条件下构造有效置信区间。为此，先更深入审视 DRL。回顾 <span class="math inline">\(\widehat{\eta}_{\tiny{\textrm{DRL}}}= (nT)^{-1}\sum_{i=1}^n\sum_{t=0}^{T-1} \psi_{i,t}\)</span>，其中</p>
+<p><span class="math display">\[
+\begin{aligned}
+\psi_{i,t}
+&amp;\equiv \frac{1}{1-\gamma}\widehat{\omega}(A_{i,t},S_{i,t})\{R_{i,t} 
+-\widehat{Q}(A_{i,t},S_{i,t})+
+\gamma \mathbb{E}_{a \sim \pi(\cdot| S_{i,t+1})}\widehat{Q}(a, S_{i,t+1})\}\\
+&amp;+ \mathbb{E}_{s \sim \mathbb{G}, a \sim \pi(\cdot| s)}\widehat{Q}(a, s). \tag{1}
+\end{aligned}
+\]</span></p>
+<p>其中第二项为基于初始 Q 估计量的价值 plug-in 估计量，第一项则是用于对该 plug-in 价值估计量去偏的增广项。</p>
+<p><strong>条件密度比。</strong> 类似地，我们可以对任意 <span class="math inline">\((a_0,s_0)\)</span> 处的初始 Q 估计量 <span class="math inline">\(\widehat{Q}(a_0,s_0)\)</span> 去偏。为此引入条件密度比：将 <span class="math inline">\(\mathbb{G}(\bullet)\)</span> 替换为 Dirac 测度 <span class="math inline">\(\mathbb{I}(\bullet=s_0)\)</span>，并进一步以初始动作 <span class="math inline">\(a_0\)</span> 为条件，则边缘化密度比 <span class="math inline">\(\omega(a, s)\)</span> 变为条件密度比，定义为</p>
+<p><span class="math display">\[
+\tau^{\pi}(a,s,a_0,s_0) = \frac{(1-\gamma)\sum_{t=0}^{+\infty}\gamma^t p_t^{\pi}(a,s|a_0,s_0) }{p_{\infty}(a,s)},
+\]</span></p>
+<p>其中 <span class="math inline">\(p_t^{\pi}(a,s|a_0,s_0)\)</span> 表示在给定 <span class="math inline">\(\{A_0=a_0, S_0=s_0\}\)</span> 条件下遵循策略 <span class="math inline">\(\pi\)</span> 时 <span class="math inline">\((A_t,S_t)=(a,s)\)</span> 的概率。按定义，分子对应初始状态–动作对为 <span class="math inline">\((s_0,a_0)\)</span> 时遵循 <span class="math inline">\(\pi\)</span> 的折扣条件访问概率。</p>
+<p><strong>对 Q 函数去偏。</strong> 将 (1) 中的 <span class="math inline">\(\widehat{\omega}\)</span> 替换为某条件密度比估计 <span class="math inline">\(\widehat{\tau}\)</span>，对任意 Q 函数估计 <span class="math inline">\(\tilde{Q}\)</span> 得到如下估计函数：</p>
+<p><span class="math display">\[
+\begin{aligned}
+\mathcal{D}^{(i,t)}\tilde{Q}(a,s) =
+\tilde{Q}(a,s)
+&amp; + \frac{1}{1-\gamma}\widehat{\tau}(A_{i,t},S_{i,t},a,s)\\
+&amp;\times \{R_{i,t} +\gamma \mathbb{E}_{a&#39; \sim \pi(\cdot|S_{i,t+1})}
+\tilde{Q}(a&#39;,S_{i,t+1})- \tilde{Q}(A_{i,t},S_{i,t})\}.
+\end{aligned}
+\]</span></p>
+<p>此处称 <span class="math inline">\(\mathcal{D}^{(i,t)}\)</span> 为<em>个体去偏算子</em>，因为它基于单个数据元组 <span class="math inline">\((S_{i,t},A_{i,t},R_{i,t},S_{i,t+1})\)</span> 对任意 <span class="math inline">\(\tilde{Q}\)</span> 去偏。类似地，此处增广项用于防范 Q 函数潜在误设，因此 <span class="math inline">\(\mathcal{D}^{(i,t)}Q(a,s)\)</span> 是 <span class="math inline">\(Q^{\pi}(a,s)\)</span> 的双重稳健估计量。Q 估计量的去偏版本为对数据元组平均 <span class="math inline">\(\mathcal{D}^{(i,t)} \widehat{Q}\)</span>：</p>
+<p><span class="math display">\[
+\widehat{Q}^{(2)}=\frac{1}{nT}\sum_{i \le n}\sum_{0\le t&lt;T}\mathcal{D}^{(i,t)} \widehat{Q}.
+\]</span></p>
+<p>可证明 <span class="math inline">\(\widehat{Q}^{(2)}\)</span> 的偏倚以快于初始 Q 估计量 <span class="math inline">\(\widehat{Q}\)</span> 的速率衰减。</p>
+<p><strong>两步去偏迭代。</strong> 与 DRL 类似，将 (1) 中的 <span class="math inline">\(\widehat{Q}\)</span> 替换为 <span class="math inline">\(\widehat{Q}^{(2)}\)</span>，即可为任意 <span class="math inline">\((i,t)\)</span> 构造估计函数 <span class="math inline">\(\psi_{i,t}^{(2)}\)</span>，由此得到二阶估计量</p>
+<p><span class="math display">\[
+\widehat{\eta}^{(2)}_{\tiny{\textrm{TR}}}=(nT)^{-1} \sum_{i,t} \psi_{i,t}^{(2)}.
+\]</span></p>
+<p>可以证明 <span class="math inline">\(\widehat{\eta}^{(2)}_{\tiny{\textrm{TR}}}\)</span> 的偏倚衰减快于 DRL 估计量。此外，基于该估计量结构可证明：当 <span class="math inline">\(Q^{\pi}\)</span>、<span class="math inline">\(\omega^{\pi}\)</span> 或 <span class="math inline">\(\tau^{\pi}\)</span> 三个模型中任一设定正确时，<span class="math inline">\(\widehat{\eta}^{(2)}_{\tiny{\textrm{TR}}}\)</span> 收敛到真实价值，因此它是*三重稳健（triply-robust）*的。最后，令 <span class="math inline">\(\widehat{\sigma}^{(2)} = \Big[(nT-1)^{-1} \sum_{i,t} (\psi_{i,t}^{(2)}-\widehat{\eta}_{\textrm{TR}}^{(2)})^2\Big]^{1/2}\)</span>，渐近 <span class="math inline">\((1 - \alpha)\)</span> 置信区间为</p>
+<p><span class="math display">\[
+[\widehat{\eta}_{\textrm{TR}}^{(2)} - z_{\alpha/2} (nT)^{-1/2}\widehat{\sigma}^{(2)} \; , \; \widehat{\eta}_{\textrm{TR}}^{(2)} +z_{\alpha/2} (nT)^{-1/2}\widehat{\sigma}^{(2)}],
+\]</span></p>
+<p>粗略而言，其有效性仅要求扰动函数以快于 <span class="math inline">\((nT)^{-1/6}\)</span> 的速率收敛。</p>
+<p><strong><span class="math inline">\(m\)</span> 步去偏迭代。</strong> 为进一步放松收敛速率要求，可迭代地对 Q 估计量去偏以构建高阶价值估计。具体地，对任意阶数 <span class="math inline">\(m\ge 2\)</span>，将去偏算子迭代应用于初始 Q 估计量 <span class="math inline">\(m-1\)</span> 次并对所有个体元组平均，得</p>
+<p><span class="math display">\[
+\widehat{Q}^{(m)}={{nT \choose (m-1)}}^{-1}\sum \mathcal{D}^{(i_1,t_1)}\cdots \mathcal{D}^{(i_{m-1},t_{m-1})} \widehat{Q},
+\]</span></p>
+<p>其中求和遍历集合 <span class="math inline">\(\{(i,t):i \le n, 0\le t&lt;T\}\)</span> 中所有互不相交元组 <span class="math inline">\((i_1,t_1),(i_2,t_2),\cdots,(i_{m-1},t_{m-1})\)</span> 的组合。所得价值估计量 <span class="math inline">\(\widehat{\eta}^{(m)}_{\tiny{\textrm{TR}}}\)</span> 及其置信区间可类比二阶情形构造。由类似论证可知，Q 估计量与最终价值估计量的偏倚随阶数 <span class="math inline">\(m\)</span> 增大而减小。这赋予估计量灵活性与稳健性：只要 <span class="math inline">\(m\)</span> 足够大，便允许扰动函数估计量以任意速率收敛。该方法的有效性还源于其可达到半参数效率界。</p>
+<p><img src="images/d2ope_d287960b.png" alt="D2OPE" /></p>
+<h2 id="参考文献">参考文献</h2>
+<p>[SWCS21] Chengchun Shi, Runzhe Wan, Victor Chernozhukov, and Rui Song. Deeply-debiased off-policy interval estimation. In <em>International Conference on Machine Learning</em>, 9580–9591. PMLR, 2021.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/41_%E6%B7%B1%E5%BA%A6%E5%8E%BB%E5%81%8F%E7%A6%BB%E7%BA%BF%E7%AD%96%E7%95%A5%E8%AF%84%E4%BC%B0.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(41);</script>
+</body>
+</html>
