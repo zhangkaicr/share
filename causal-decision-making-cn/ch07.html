@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 因果发现 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 07 章 · 因果结构学习（CSL）</div>
+<article class="content">
+<h1 id="因果发现">因果发现</h1>
+<p>现有关于平均/异质性处理效应与个性化决策的大多数方法，都依赖于已知的因果结构。这使我们能够找准需要控制的变量（如混杂因子）、需要干预的变量（如处理）以及需要优化的变量（如奖励）。然而在许多因果机制未知的新兴实际应用中，这一便利条件并不成立。因此，从数据中推断因果结构、厘清变量间复杂关系的因果发现近年来受到越来越多关注。下文将回顾因果发现的基本术语，讨论其与平均/异质性处理效应及个性化决策的联系，并详细介绍三类经典因果发现方法。</p>
+<h2 id="一般因果图术语">一般因果图术语</h2>
+<p>考虑图 <span class="math inline">\(\mathcal{G} =(\mathbf{Z},\mathbf{E})\)</span>，其节点集为 <span class="math inline">\(\mathbf{Z}\)</span>，边集为 <span class="math inline">\(\mathbf{E}\)</span>。若存在从 <span class="math inline">\(Z_i\)</span> 指向 <span class="math inline">\(Z_j\)</span> 的有向边，则称节点 <span class="math inline">\(Z_i\)</span> 是 <span class="math inline">\(Z_j\)</span> 的父节点。记 <span class="math inline">\(\mathcal{G}\)</span> 中节点 <span class="math inline">\(Z_j\)</span> 的所有父节点集合为 <span class="math inline">\(PA_{Z_j} (\mathcal{G})\)</span>。不包含有向环的有向图称为有向无环图（DAG）。设 DAG <span class="math inline">\(\mathcal{G}=(\mathbf{Z},\mathbf{E})\)</span> 刻画 <span class="math inline">\(|\mathbf{Z}|=d\)</span> 个节点之间的因果关系，其中 <span class="math inline">\(\mathbf{Z}=[Z_1,Z_2,\cdots,Z_d]^\top\)</span> 为随机向量，边 <span class="math inline">\(Z_i\rightarrow Z_j\)</span> 表示 <span class="math inline">\(Z_i\)</span> 是 <span class="math inline">\(Z_j\)</span> 的直接原因。</p>
+<h2 id="主流因果发现学习器概览">主流因果发现学习器概览</h2>
+<p>因果发现学习器试图从观测数据中学习一个合理的因果图（除非满足特定可识别性假设，否则只能确定到马尔可夫等价类）。针对上述模型，大量因果发现文献可归纳为三类：</p>
+<ul>
+<li><p>第一类聚焦<strong>局部条件独立性检验</strong>，先找出因果骨架再确定边的方向，代表为熟知的 PC 算法（Spirtes 等，2000；Kalisch &amp; Bühlmann, 2007）。然而对连续变量进行条件独立性检验并不容易（Shah &amp; Peters, 2018）。</p></li>
+<li><p>第二类设定恰当的<strong>函数式因果模型，并对数据分布附加假设</strong>，包括 ICA-LiNGAM（Shimizu 等，2006）与因果加性模型（causal additive model, CAM；Bühlmann 等，2014）。</p></li>
+<li><p>最后一类是<strong>基于分数的方法</strong>，包括贪心等价搜索（greedy equivalence search, GES；Chickering, 2002）与快速 GES（fGES；Ramsey 等，2017），例如在因果模型空间中利用贝叶斯分数进行搜索。近期 Zheng 等（2018）在线性结构方程模型（LSEM）下构造带无环性约束的优化问题，开辟了基于分数方法的另一条路线，即 NOTEARS。Yu 等（2019）进一步使用由图神经网络参数化的变分自编码器推广 LSEM，提出计算上更友好的约束，即 DAG-GNN。其他前沿结构学习方法另见 Zhu &amp; Chen（2019）与 Cai 等（2021）。</p></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>学习器类型</th>
+<th>支持的模型</th>
+<th>训练所需噪声</th>
+<th>复杂度</th>
+<th>无尺度？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基于检验</td>
+<td>模型 1</td>
+<td>高斯</td>
+<td><span class="math inline">\(O(p^q)\)</span></td>
+<td>是</td>
+</tr>
+<tr>
+<td>基于函数</td>
+<td>模型 1 与 2</td>
+<td>非高斯</td>
+<td><span class="math inline">\(O(p^3)\)</span></td>
+<td>是</td>
+</tr>
+<tr>
+<td>基于分数</td>
+<td>模型 1 与 3</td>
+<td>高斯/非高斯</td>
+<td><span class="math inline">\(O(p^3)\)</span></td>
+<td>否</td>
+</tr>
+</tbody>
+</table>
+<p><em><span class="math inline">\(p\)</span> 为 <span class="math inline">\(\mathcal{G}\)</span> 中的节点数，<span class="math inline">\(q\)</span> 为 <span class="math inline">\(\mathcal{G}\)</span> 中任一节点相邻节点的最大数目。</em></p>
+<h2 id="因果图模型-1线性结构方程模型">因果图模型 1：线性结构方程模型</h2>
+<p>设 <span class="math inline">\(B=\{b_{i,j}\}_{1\leq i\leq d,1\leq j\leq d}\)</span> 为 <span class="math inline">\(d\times d\)</span> 矩阵，其中若存在边 <span class="math inline">\(Z_i\rightarrow Z_j \in \mathbf{E}\)</span>，则 <span class="math inline">\(b_{i,j}\)</span> 为该边的权重，否则 <span class="math inline">\(b_{i,j}=0\)</span>。于是称 <span class="math inline">\(\mathcal{G} =(\mathbf{Z},B)\)</span> 为以 <span class="math inline">\(\mathbf{Z}\)</span> 为节点集、以 <span class="math inline">\(B\)</span> 为加权邻接矩阵的加权 DAG（边集 <span class="math inline">\(\mathbf{E}\)</span> 包含于 <span class="math inline">\(B\)</span> 中）。在无未测量混杂、马尔可夫条件、忠实性条件、因果充分性假设以及线性结构方程模型（LSEM）下，由二元组（<span class="math inline">\(\mathcal{G}\)</span>, <span class="math inline">\(\epsilon\)</span>）刻画的 <span class="math inline">\(\mathbf{Z}\)</span> 由下式生成：</p>
+<p><span class="math display">\[
+\mathbf{Z}=B^\top \mathbf{Z} +\epsilon,
+\]</span></p>
+<p>其中 <span class="math inline">\(\epsilon\)</span> 为各分量联合独立的误差随机向量。</p>
+<h2 id="因果图模型-2加性噪声模型">因果图模型 2：加性噪声模型</h2>
+<p>假设存在加权 DAG <span class="math inline">\(\mathcal{G}=(\mathbf{Z},\mathbf{E})\)</span> 刻画 <span class="math inline">\(|\mathbf{Z}|=d\)</span> 个节点间的因果关系。每个变量 <span class="math inline">\(Z_i\)</span> 对应 DAG 中的节点 <span class="math inline">\(i\)</span>，其观测值由其在该图中的父节点经某函数生成并加上独立加性噪声 <span class="math inline">\(n_i\)</span>，即：</p>
+<p><span class="math display">\[
+Z_i := f_i\{PA_{Z_i} (\mathcal{G})\} + n_i,i = 1,2,...,d,
+\]</span></p>
+<p>其中 <span class="math inline">\(PA_{Z_i} (\mathcal{G})\)</span> 表示 <span class="math inline">\(Z_i\)</span> 的父变量集合，使得图中存在从 <span class="math inline">\(Z_j\in PA_{Z_i} (\mathcal{G})\)</span> 指向 <span class="math inline">\(Z_i\)</span> 的边；并假设噪声 <span class="math inline">\(n_i\)</span> 联合独立。此处模型 1 是模型 2 的特例。</p>
+<h2 id="因果图模型-3广义-lsem">因果图模型 3：广义 LSEM</h2>
+<p>为处理复杂关系，Yu 等（2019）研究了 LSEM 的广义版本：</p>
+<p><span class="math display">\[
+f_2(\mathbf{Z})=B^\top f_2(\mathbf{Z}) +f_1(\epsilon),
+\]</span></p>
+<p>其中参数化函数 <span class="math inline">\(f_1\)</span> 与 <span class="math inline">\(f_2\)</span> 分别对 <span class="math inline">\(\epsilon\)</span> 与 <span class="math inline">\(\mathbf{Z}\)</span> 进行（可能为非线性的）变换。此处模型 1 同样是模型 3 的特例。</p>
+<h2 id="待详述的因果发现方法">待详述的因果发现方法</h2>
+<h3 id="范式-1">范式 1</h3>
+<ul>
+<li><p>PC 算法（Spirtes 等，2000）：采用 Fisher-z 检验进行条件独立性检验。可通过 py-causal 包获得实现：<a href="https://github.com/bd2kccd/py-causal">https://github.com/bd2kccd/py-causal</a> ，以高度优化的 Java 代码实现。示例见 <a href="https://github.com/bd2kccd/py-causal/blob/development/example/py-causal%20-%20PC-ALL%20in%20Action.ipynb">https://github.com/bd2kccd/py-causal/blob/development/example/py-causal%20-%20PC-ALL%20in%20Action.ipynb</a> 。</p></li>
+<li><p>ICA-LiNGAM（Shimizu 等，2006）：假设线性非高斯加性模型以恢复加权邻接矩阵。各设定下均通过 lingam 包以默认超参数实现，代码库见 <a href="https://github.com/cdt15/lingam">https://github.com/cdt15/lingam</a> 。</p></li>
+<li><p>NOTEARS（Zheng 等，2018）：通过构造带无环性约束的优化问题估计加权邻接矩阵。实现见 <a href="https://github.com/xunzheng/notears">https://github.com/xunzheng/notears</a> 。</p></li>
+<li><p>DAG-GNN（Yu 等，2019）：将变分自编码器引入因果发现，在证据下界（ELBO）损失函数中加入改进的光滑无环性刻画。基于 PyTorch（Paszke 等，2017）的代码见 <a href="https://github.com/fishmoon1234/DAG-GNN">https://github.com/fishmoon1234/DAG-GNN</a> 。</p></li>
+<li><p>ANOCE-CVAE：一种约束式因果结构学习方法，引入新颖的识别约束以刻画变量间的时间因果关系。代码公开于匿名仓库 <a href="https://github.com/anoce-cvae/ANOCE-CVAE">https://github.com/anoce-cvae/ANOCE-CVAE</a> 。</p></li>
+</ul>
+<h3 id="范式-2-与-3">范式 2 与 3</h3>
+<ul>
+<li><p>Granger 因果性 — Granger (1969)</p></li>
+<li><p>时间序列快速 PC — Entner &amp; Hoyer (2010)</p></li>
+<li><p>瞬时条件独立性（MCI）— Runge 等 (2019)</p></li>
+<li><p>向量自回归（VAR）-LiNGAM — Hyvärinen 等 (2010)</p></li>
+<li><p>独立噪声时间序列模型（TiMINo）— Peters 等 (2013)</p></li>
+<li><p>动态 NOTEARS（DYNOTEARS）— Pamfil 等 (2020)：估计时间序列中变量间的同期（同层）与时滞（跨层）关系。</p></li>
+<li><p>NTS-NOTEARS — Sun 等 (2021)：使用神经网络捕捉非参数时间序列数据，同时保证 DAG 的无环性质。</p></li>
+</ul>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Judea Pearl et al. Causal inference in statistics: An overview. Statistics surveys, 3:96–146, 2009.</p>
+<p>[2] Pater Spirtes, Clark Glymour, Richard Scheines, Stuart Kauffman, Valerio Aimale, and Frank Wimberly. Constructing bayesian network models of gene expression networks from microarray data. 2000.</p>
+<p>[3] Markus Kalisch and Peter Bühlmann. Estimating high-dimensional directed acyclic graphs with the pc-algorithm. Journal of Machine Learning Research, 8(Mar):613–636, 2007.</p>
+<p>[4] Rajen D Shah and Jonas Peters. The hardness of conditional independence testing and the generalised covariance measure. arXiv preprint arXiv:1804.07203, 2018.</p>
+<p>[5] Shohei Shimizu, Patrik O Hoyer, Aapo Hyvärinen, and Antti Kerminen. A linear non-gaussian acyclic model for causal discovery. Journal of Machine Learning Research, 7(Oct):2003–2030, 2006.</p>
+<p>[6] Peter Bühlmann, Jonas Peters, Jan Ernest, et al. Cam: Causal additive models, high-dimensional order search and penalized regression. The Annals of Statistics, 42(6):2526–2556, 2014.</p>
+<p>[7] David Maxwell Chickering. Optimal structure identification with greedy search. Journal of machine learning research, 3(Nov):507–554, 2002.</p>
+<p>[8] Joseph Ramsey, Madelyn Glymour, Ruben Sanchez-Romero, and Clark Glymour. A million variables and more: the fast greedy equivalence search algorithm for learning high-dimensional graphical causal models, with an application to functional magnetic resonance images. International journal of data science and analytics, 3(2):121–129, 2017.</p>
+<p>[9] Xun Zheng, Bryon Aragam, Pradeep K Ravikumar, and Eric P Xing. Dags with no tears: Continuous optimization for structure learning. In Advances in Neural Information Processing Systems, pp. 9472–9483, 2018.</p>
+<p>[10] Yue Yu, Jie Chen, Tian Gao, and Mo Yu. Dag-gnn: Dag structure learning with graph neural networks. arXiv preprint arXiv:1904.10098, 2019.</p>
+<p>[11] Shengyu Zhu and Zhitang Chen. Causal discovery with reinforcement learning. arXiv preprint arXiv:1906.04477, 2019.</p>
+<p>[12] Cai, Hengrui, Rui Song, and Wenbin Lu. “ANOCE: Analysis of Causal Effects with Multiple Mediators via Constrained Structural Learning.” International Conference on Learning Representations. 2020.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/07_%E5%9B%A0%E6%9E%9C%E5%8F%91%E7%8E%B0.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(7);</script>
+</body>
+</html>

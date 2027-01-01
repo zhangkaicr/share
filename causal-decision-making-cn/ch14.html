@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14 异质性处理效应（HTE）估计 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 14 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="异质性处理效应hte估计">异质性处理效应（HTE）估计</h1>
+<p>上一节介绍了平均处理效应估计，目标是估计执行动作 <span class="math inline">\(A=1\)</span> 相对于 <span class="math inline">\(A=0\)</span> 时潜在结果的差异，即</p>
+<p><span class="math display">\[
+\text{ATE}=\mathbb{E}[R^*(1)-R^*(0)].
+\]</span></p>
+<p>本节聚焦异质性处理效应（heterogeneous treatment effect, HTE）的估计，这也是因果推断的主要关注点之一。</p>
+<h2 id="主要思路">主要思路</h2>
+<p>首先考虑单阶段设定，观测数据可写为状态–动作–奖励三元组 <span class="math inline">\(\{S_i,A_i,R_i\}_{i=1}^n\)</span>，共 <span class="math inline">\(n\)</span> 条轨迹。顾名思义，异质性处理效应旨在度量不同个体间处理效应的异质性。具体地，定义 HTE 为 <span class="math inline">\(\tau(s)\)</span>，其中</p>
+<p><span class="math display">\[
+\tau(s)=\mathbb{E}[R^*(1)-R^*(0)|S=s],
+\]</span></p>
+<p>其中 <span class="math inline">\(S=s\)</span> 表示某个体的状态信息。</p>
+<p>HTE 估计广泛应用于精准医学、广告、推荐系统等众多实际场景。例如在广告系统中，公司希望了解向某类客户展示广告的影响（如年收入）。此时 <span class="math inline">\(S\)</span> 包含特定客户的全部信息，<span class="math inline">\(A\)</span> 表示广告曝光状态（<span class="math inline">\(A=1\)</span> 为曝光，<span class="math inline">\(A=0\)</span> 为未曝光），<span class="math inline">\(R\)</span> 为在策略 <span class="math inline">\(A\)</span> 下可观测到的奖励。</p>
+<p>假设广告是一条连向购物网站商品详情页的连衣裙图片。此时女性更可能点击该图片并浏览详情页，从而比男性有更高的转化率。客户在服饰偏好上的差异即可视为处理效应的异质性。通过考察每位客户的 HTE，我们便能细致入微地估计广告曝光的奖励。</p>
+<p>另一个相关概念是条件平均处理效应（conditional average treatment effect, CATE），定义为</p>
+<p><span class="math display">\[
+\text{CATE}=\mathbb{E}[R^*(1)-R^*(0)|Z],
+\]</span></p>
+<p>其中 <span class="math inline">\(Z\)</span> 是具有某些特定特征的状态集合。例如，若公司关心向女性客户展示连衣裙的处理效应，可将 <span class="math inline">\(Z\)</span> 定义为「女性」，问题便归入 CATE 估计框架。</p>
+<h2 id="单阶段-hte-估计的不同方法">单阶段 HTE 估计的不同方法</h2>
+<p>接下来几小节简要总结 HTE 估计的若干先进方法，包括：</p>
+<ul>
+<li><p>元学习器（meta learners）[1]：S-learner、T-learner、X-learner。</p></li>
+<li><p>R-learner [2]、DR-learner [4]、Lp-R-learner [4]。</p></li>
+<li><p>其他方法：广义随机森林（GRF）[8]、Dragonnet [9] 等。</p></li>
+</ul>
+<p>除本节将详细介绍的上述方法外，还有若干综述文章总结了文献中常用的方法，其中部分也在以下小节中详述，更多细节参见 [1, 10] 等。</p>
+<h2 id="不同方法的优势">不同方法的优势</h2>
+<ul>
+<li><p><strong>S-learner</strong>：实现最简单，通用性足以纳入任意回归方法，从线性回归到复杂神经网络皆可。值得注意的是，S-learner 将处理变量 <span class="math inline">\(A\)</span> 与所有其他协变量 <span class="math inline">\(S\)</span> 同等对待；若回归方法选择不当，可能导致估计不够敏感。</p></li>
+<li><p><strong>T-learner</strong>：与 S-learner 不同，当潜在处理效应较为复杂，且处理组与对照组之间不存在可在计算 HTE 时相消的共同趋势时，T-learner 表现相当出色。</p></li>
+<li><p><strong>X-learner</strong>：当某一处理组样本量远大于另一组时，或当 X-learner 的各部分能够利用奖励函数与处理效应函数的结构性质时，往往表现尤为良好。</p></li>
+<li><p><strong>R-learner</strong>：易于实现，可适配任意损失最小化方法，如惩罚回归、深度神经网络或Boosting；此外在惩罚核回归下可达到准 oracle 误差界。</p></li>
+<li><p><strong>DR-learner</strong>：思想与双重稳健流程一脉相承，在温和假设下可保证达到 oracle 效率，整体表现始终令人印象深刻。</p></li>
+<li><p><strong>Lp-R-learner</strong>：R-learner 的扩展，在非 oracle 情形下收敛速度快于 DR-learner。但高阶局部多项式回归可能计算开销较大，需在理论性质与计算时间之间权衡。</p></li>
+<li><p><strong>GRF</strong>：用随机森林处理非参数估计的通用方法。它继承了树模型方法的优点，提供了易于理解、实现良好的流程，可在大规模数据集上估计异质性处理效应。依笔者经验，GRF 能处理庞大、复杂的数据结构并给出相当合理的结果。</p></li>
+<li><p><strong>Dragon Net</strong>：能够调整神经网络的设计与训练以提升处理效应最终估计的质量。已有研究表明 Dragonnet 有潜力超越现有方法。</p></li>
+</ul>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Kunzel, S. R., Sekhon, J. S., Bickel, P. J., and Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. Proceedings of the national academy of sciences 116, 4156–4165.</p></li>
+<li><p>Xinkun Nie and Stefan Wager. Quasi-oracle estimation of heterogeneous treatment effects. Biometrika, 108(2):299–319, 2021.</p></li>
+<li><p>Peter M Robinson. Root-n-consistent semiparametric regression. Econometrica: Journal of the Econometric Society, pages 931–954, 1988.</p></li>
+<li><p>Edward H Kennedy. Optimal doubly robust estimation of heterogeneous causal effects. arXiv preprint arXiv:2004.14497, 2020</p></li>
+<li><p>M. J. van der Laan. Statistical inference for variable importance. The International Journal of Biostatistics, 2(1), 2006.</p></li>
+<li><p>S. Lee, R. Okui, and Y.-J. Whang. Doubly robust uniform confidence band for the conditional average treatment effect function. Journal of Applied Econometrics, 32(7):1207–1225, 2017.</p></li>
+<li><p>D. J. Foster and V. Syrgkanis. Orthogonal statistical learning. arXiv preprint arXiv:1901.09036, 2019.</p></li>
+<li><p>Susan Athey, Julie Tibshirani, and Stefan Wager. Generalized random forests. The Annals of Statistics, 47(2):1148–1178, 2019.</p></li>
+<li><p>Claudia Shi, David Blei, and Victor Veitch. Adapting neural networks for the estimation of treatment effects. Advances in neural information processing systems, 32, 2019.</p></li>
+<li><p>Alicia Curth and Mihaela van der Schaar. Nonparametric estimation of heterogeneous treatment effects: From theory to learning algorithms. In International Conference on Artificial Intelligence and Statistics, pages 1810–1818. PMLR, 2021.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/14_%E5%BC%82%E8%B4%A8%E6%80%A7%E5%A4%84%E7%90%86%E6%95%88%E5%BA%94_HTE%E4%BC%B0%E8%AE%A1.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(14);</script>
+</body>
+</html>

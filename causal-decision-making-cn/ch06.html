@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 因果图基础 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 06 章 · 因果结构学习（CSL）</div>
+<article class="content">
+<h1 id="因果图基础">因果图基础</h1>
+<p>现有关于平均/异质性处理效应与个性化决策的大多数方法，都依赖于已知的因果结构。这使我们能够找准需要控制的变量（如混杂因子）、需要干预的变量（如处理）以及需要优化的变量（如奖励）。然而在许多因果机制未知的新兴实际应用中，这一便利条件并不成立。因此，从数据中推断因果结构、厘清变量间复杂关系的因果发现近年来受到越来越多关注。</p>
+<h2 id="一般因果图术语">一般因果图术语</h2>
+<p>考虑图 <span class="math inline">\(\mathcal{G} =(\mathbf{Z},\mathbf{E})\)</span>，其节点集为 <span class="math inline">\(\mathbf{Z}\)</span>，边集为 <span class="math inline">\(\mathbf{E}\)</span>。若存在从 <span class="math inline">\(Z_i\)</span> 指向 <span class="math inline">\(Z_j\)</span> 的有向边，则称节点 <span class="math inline">\(Z_i\)</span> 是 <span class="math inline">\(Z_j\)</span> 的父节点。记 <span class="math inline">\(\mathcal{G}\)</span> 中节点 <span class="math inline">\(Z_j\)</span> 的所有父节点集合为 <span class="math inline">\(PA_{Z_j} (\mathcal{G})\)</span>。不包含有向环的有向图称为有向无环图（directed acyclic graph, DAG）。设 DAG <span class="math inline">\(\mathcal{G}=(\mathbf{Z},\mathbf{E})\)</span> 刻画 <span class="math inline">\(|\mathbf{Z}|=d\)</span> 个节点之间的因果关系，其中 <span class="math inline">\(\mathbf{Z}=[Z_1,Z_2,\cdots,Z_d]^\top\)</span> 为随机向量，边 <span class="math inline">\(Z_i\rightarrow Z_j\)</span> 表示 <span class="math inline">\(Z_i\)</span> 是 <span class="math inline">\(Z_j\)</span> 的直接原因。</p>
+<h2 id="示例-1异质性处理效应与个性化决策的因果图">示例 1：异质性处理效应与个性化决策的因果图</h2>
+<p>在此例中，特征 <span class="math inline">\(S\)</span> 决定处理分配 <span class="math inline">\(A\)</span>（即 <span class="math inline">\(S\rightarrow A\)</span>）与结局 <span class="math inline">\(R\)</span>（即 <span class="math inline">\(S\rightarrow R\)</span>），处理分配 <span class="math inline">\(A\)</span> 进一步影响结局 <span class="math inline">\(R\)</span>（即 <span class="math inline">\(A\rightarrow R\)</span>）。</p>
+<p><img src="images/xay_065667b4.png" alt="示例 1 因果图" /></p>
+<p>基于该因果图，为优化目标结局，医生应根据不同特征分配恰当的处理。因此，个性化决策方法聚焦于对条件均值结局与倾向得分建模。</p>
+<h3 id="真实案例重症监护室icu脓毒症的个性化决策">真实案例：重症监护室（ICU）脓毒症的个性化决策</h3>
+<p><img src="images/mimic1_ee19a9c1.png" alt="ICU 脓毒症真实案例" /></p>
+<h2 id="玩具示例-2因果中介分析的因果图">玩具示例 2：因果中介分析的因果图</h2>
+<p>因果中介分析（causal mediation analysis, CMA）旨在将处理的总效应拆解为直接效应与间接效应。直接效应指处理直接影响结局的部分，间接效应则是经中介变量 <span class="math inline">\(M\)</span> 传递至结局的部分。</p>
+<p><img src="images/amy_0d2d3486.png" alt="中介分析因果图" /></p>
+<p>Pearl 等（2009）利用「do 算子」与图方法对因果中介分析的最新进展作了全面综述。设 <span class="math inline">\(\mathbf{M}=[M_1,M_2,\cdots,M_p]^\top\)</span> 为 <span class="math inline">\(p\)</span> 维中介变量。假设存在加权 DAG <span class="math inline">\(\mathcal{G}=(\mathbf{Z},\mathbf{E})\)</span> 刻画 <span class="math inline">\(\mathbf{Z}=[A, \mathbf{M}^\top, R]^\top\)</span> 之间的因果关系，则总效应（<span class="math inline">\(TE\)</span>）、不经中介的自然直接效应（<span class="math inline">\(DE\)</span>）与由中介调节的自然间接效应（<span class="math inline">\(IE\)</span>）定义如下：</p>
+<p><span class="math display">\[
+\begin{split}
+TE &amp;={\partial E\{R|do(A=a)\} / \partial a}= E\{R|do(A=a+1)\}-E\{R|do(A=a)\},\\
+DE &amp;= E\{R|do(A=a+1, \mathbf{M}=\mathbf{m}^{(a)})\}-E\{R|do(A=a)\},\\
+IE &amp;= E\{R|do(A=a, \mathbf{M}=\mathbf{m}^{(a+1)})\}-E\{R|do(A=a)\},
+\end{split}
+\]</span></p>
+<p>其中 <span class="math inline">\(do(A=a)\)</span> 是用于模拟物理干预的数学算子：将 <span class="math inline">\(A\)</span> 固定为常数 <span class="math inline">\(a\)</span>，同时保持模型其余部分不变；在 <span class="math inline">\(\mathcal{G}\)</span> 中对应删除指向 <span class="math inline">\(A\)</span> 的所有边，并以常数 <span class="math inline">\(a\)</span> 替换 <span class="math inline">\(A\)</span>。此处 <span class="math inline">\(\mathbf{m}^{(a)}\)</span> 为设定 <span class="math inline">\(do(A=a)\)</span> 时 <span class="math inline">\(\mathbf{M}\)</span> 的取值，<span class="math inline">\(\mathbf{m}^{(a+1)}\)</span> 为设定 <span class="math inline">\(do(A=a+1)\)</span> 时 <span class="math inline">\(\mathbf{M}\)</span> 的取值。关于 do 算子的更多细节参见 Pearl 等（2009）。</p>
+<h3 id="注记">注记</h3>
+<ol type="1">
+<li><p>与平均处理效应的联系：当不存在中介变量，即系统中仅有 <span class="math inline">\(A\)</span> 与 <span class="math inline">\(Y\)</span> 时，不存在间接效应，此时总效应（<span class="math inline">\(TE\)</span>）退化为平均处理效应（ATE）：<span class="math inline">\(\text{ATE} = E[R^*(1) - R^*(0)] = E[ R|do(A=1)] -  E[ R|do(A=0)] = TE = DE\)</span>。</p></li>
+<li><p>与条件平均处理效应的联系：当不存在中介变量但系统中有额外修饰变量 <span class="math inline">\(S\)</span> 时，得到条件平均处理效应（CATE）：<span class="math inline">\(\text{CATE} = E[R^*(1) - R^*(0)|S] = E[ R|do(A=1),S] -  E[ R|do(A=0),S] = DE(S) = TE(S)\)</span>。</p></li>
+</ol>
+<h2 id="真实案例重症监护室icu脓毒症的个性化决策-1">真实案例：重症监护室（ICU）脓毒症的个性化决策</h2>
+<p><img src="images/mimic2_4af1b5df.png" alt="ICU 脓毒症真实案例 2" /></p>
+<h2 id="玩具示例-3中介化个性化决策的因果图">玩具示例 3：中介化个性化决策的因果图</h2>
+<p>在此例中，特征 <span class="math inline">\(S\)</span> 决定处理分配 <span class="math inline">\(A\)</span>（<span class="math inline">\(S\rightarrow A\)</span>）、中介变量 <span class="math inline">\(M\)</span>（<span class="math inline">\(S\rightarrow M\)</span>）与结局 <span class="math inline">\(R\)</span>（<span class="math inline">\(S\rightarrow R\)</span>）；处理分配 <span class="math inline">\(A\)</span> 进一步影响中介变量 <span class="math inline">\(M\)</span>（<span class="math inline">\(A\rightarrow M\)</span>）与结局 <span class="math inline">\(R\)</span>（<span class="math inline">\(A\rightarrow R\)</span>）。此外，中介变量 <span class="math inline">\(M\)</span> 也影响结局 <span class="math inline">\(R\)</span>（<span class="math inline">\(M\rightarrow R\)</span>）。</p>
+<p><img src="images/mxay_f5c27f02.png" alt="中介化个性化决策因果图" /></p>
+<p>基于该因果图，为优化目标结局，医生应根据不同特征，通过有效的中介变量来分配恰当的处理。</p>
+<h2 id="真实案例重症监护室icu脓毒症的个性化决策-2">真实案例：重症监护室（ICU）脓毒症的个性化决策</h2>
+<p><img src="images/mimic3_5aceb447.png" alt="ICU 脓毒症真实案例 3" /></p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Judea Pearl et al. Causal inference in statistics: An overview. Statistics surveys, 3:96–146, 2009.</p>
+<p>[2] Pater Spirtes, Clark Glymour, Richard Scheines, Stuart Kauffman, Valerio Aimale, and Frank Wimberly. Constructing bayesian network models of gene expression networks from microarray data. 2000.</p>
+<p>[3] Markus Kalisch and Peter Bühlmann. Estimating high-dimensional directed acyclic graphs with the pc-algorithm. Journal of Machine Learning Research, 8(Mar):613–636, 2007.</p>
+<p>[4] Rajen D Shah and Jonas Peters. The hardness of conditional independence testing and the generalised covariance measure. arXiv preprint arXiv:1804.07203, 2018.</p>
+<p>[5] Shohei Shimizu, Patrik O Hoyer, Aapo Hyvärinen, and Antti Kerminen. A linear non-gaussian acyclic model for causal discovery. Journal of Machine Learning Research, 7(Oct):2003–2030, 2006.</p>
+<p>[6] Peter Bühlmann, Jonas Peters, Jan Ernest, et al. Cam: Causal additive models, high-dimensional order search and penalized regression. The Annals of Statistics, 42(6):2526–2556, 2014.</p>
+<p>[7] David Maxwell Chickering. Optimal structure identification with greedy search. Journal of machine learning research, 3(Nov):507–554, 2002.</p>
+<p>[8] Joseph Ramsey, Madelyn Glymour, Ruben Sanchez-Romero, and Clark Glymour. A million variables and more: the fast greedy equivalence search algorithm for learning high-dimensional graphical causal models, with an application to functional magnetic resonance images. International journal of data science and analytics, 3(2):121–129, 2017.</p>
+<p>[9] Xun Zheng, Bryon Aragam, Pradeep K Ravikumar, and Eric P Xing. Dags with no tears: Continuous optimization for structure learning. In Advances in Neural Information Processing Systems, pp. 9472–9483, 2018.</p>
+<p>[10] Yue Yu, Jie Chen, Tian Gao, and Mo Yu. Dag-gnn: Dag structure learning with graph neural networks. arXiv preprint arXiv:1904.10098, 2019.</p>
+<p>[11] Shengyu Zhu and Zhitang Chen. Causal discovery with reinforcement learning. arXiv preprint arXiv:1906.04477, 2019.</p>
+<p>[12] Cai, Hengrui, Rui Song, and Wenbin Lu. “ANOCE: Analysis of Causal Effects with Multiple Mediators via Constrained Structural Learning.” International Conference on Learning Representations. 2020.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/06_%E5%9B%A0%E6%9E%9C%E5%9B%BE%E5%9F%BA%E7%A1%80.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(6);</script>
+</body>
+</html>

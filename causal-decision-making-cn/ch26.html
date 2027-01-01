@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>26 **双重差分（Difference in Difference）** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 26 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="双重差分difference-in-difference"><strong>双重差分（Difference in Difference）</strong></h1>
+<h2 id="背景">背景</h2>
+<p>双重差分（difference-in-difference, DiD）是一种准实验方法，用于度量处理组与对照组之间结局随时间的变化差异。过去数十年间，DiD 在经济学与统计学中得到广泛研究。</p>
+<p>考虑一个营销例子：决策者希望评估广告干预对增量总销售额的效应。传统 DiD 方法假定数据分为处理组与对照组，只有处理组消费者可能接受干预。</p>
+<p>处理前时期，所有消费者均未接触干预；处理后时期，只有处理组消费者受到干预。</p>
+<pre class="python"><code>from IPython import display
+display.Image(&quot;CEL-DiD.png&quot;)</code></pre>
+<p>上图中，绿色实线表示对照组观测到的结局，紫色实线（连同处理前时期的橙色虚线）表示处理组观测到的结局。DiD 方法的本质建立在<strong>平行趋势假设</strong>之上：即若处理组数据始终未接受处理，其结局趋势（上图中橙线所示）将与对照组相同。</p>
+<p>DiD 的目标是估计一项干预随时间推移的处理效应。</p>
+<h2 id="定义">定义</h2>
+<p>在面板数据语境下，定义 <span class="math inline">\(Y_t(d)\)</span> 为在阶段 <span class="math inline">\(T=t\)</span> 接受处理 <span class="math inline">\(D=d\)</span> 时会观测到的潜在结局。</p>
+<p>我们关注的问题是识别并估计干预 <span class="math inline">\(D\)</span> 对处理组的平均处理效应：</p>
+<p><span class="math display">\[
+ATT_t = \mathbb{E}[Y_t(1)-Y_t(0)|D=1].
+\]</span></p>
+<p>处理组上的异质性处理效应可类似定义为</p>
+<p><span class="math display">\[
+\tau_t(s) = \mathbb{E}[Y_t(1)-Y_t(0)|D=1,S=s],
+\]</span></p>
+<p>其中还以协变量 <span class="math inline">\(S=s\)</span> 为条件，以表示个体化处理效应。</p>
+<p>对于处理组单元，我们可以从接受处理后的观测数据中估计 <span class="math inline">\(\mathbb{E}[Y_t(1)|D=1]\)</span>（在即将介绍的 SUTVA 假设下）。估计 ATT 的难点在于反事实 <span class="math inline">\(\mathbb{E}[Y_t(0)|D=1]\)</span> 的估计，即需要回答：「若一个接受处理的单元当初未接受处理，其潜在结果会是什么？」</p>
+<p>DiD 的核心思想是：可以利用对照组单元的信息，即寻找在处理前后均未接受处理的相似单元，来构造 <span class="math inline">\(\mathbb{E}[Y_t(0)|D=1]\)</span> 的估计量。为此，除 SUTVA 外还需若干假设，以保证处理组与对照组之间的相似性可以「迁移」。</p>
+<h2 id="假设">假设</h2>
+<ul>
+<li><p><code>SUTVA</code>：<span class="math inline">\(Y_t=dY_t(1) + (1-d) Y_t(0)\)</span>，<span class="math inline">\(\forall d\in \{0,1\}\)</span></p></li>
+<li><p><code>外生性</code>：协变量 <span class="math inline">\(S\)</span> 不受分配给个体的处理影响，即对任意 <span class="math inline">\(d\in\{0,1\}\)</span> 有 <span class="math inline">\(S(d)=S\)</span>。</p></li>
+<li><p><code>NEPT</code>：处理对处理前人群无效应（No Effect on the Pre-Treated population），即 <span class="math inline">\(\tau_0(s)=0,\)</span> <span class="math inline">\(\forall s\in\mathcal{S}\)</span>。</p></li>
+<li><p><code>平行趋势</code>：处理组与对照组的结局遵循相同趋势，即</p></li>
+</ul>
+<p><span class="math display">\[
+\begin{aligned}
+\mathbb{E}[Y_1(0)|S_i=s,D=1]- \mathbb{E}[Y_1(0)|S_i=s,D=0]=\mathbb{E}[Y_0(0)|S_i=s,D=1]- \mathbb{E}[Y_0(0)|S_i=s,D=0]
+\end{aligned}
+\]</span></p>
+<h2 id="估计">估计</h2>
+<p>处理组上的异质性处理效应可由下式估计：</p>
+<p><span class="math display">\[
+\tau_1(s) = \mathbb{E}[Y_1|S=s,D=1]-\mathbb{E}[Y_1|S=s,D=0]-\mathbb{E}[Y_0|S=s,D=1]+\mathbb{E}[Y_0|S=s,D=0]
+\]</span></p>
+<p>「双重差分」之名即来自该表达式：先分别求处理组与对照组在处理后与处理前的差异，再对这两个差异作差。</p>
+<h2 id="演示">演示</h2>
+<p>本节通过一个简单数据集估计随时间变化的个体化处理效应。该数据来自 <a href="https://davidcard.berkeley.edu/papers/njmin-aer.pdf">Card and Krueger (1994)</a>，旨在研究州内最低工资上调对就业的影响。</p>
+<pre class="python"><code># this is the demo for panel data
+# https://www.kaggle.com/code/harrywang/difference-in-differences-in-python/input
+# https://www.kaggle.com/datasets/parulpandey/covid19-clinical-trials-dataset
+# https://www.kaggle.com/code/sandhyakrishnan02/econometric-analysis-of-panel-data-using-r/input
+# employment: https://www.kaggle.com/datasets/harrywang/propensity-score-matching?resource=downloa</code></pre>
+<p>数据集共 384 行，每行代表新泽西州或宾夕法尼亚州的一家快餐店。1992 年 4 月 1 日，新泽西州将州最低工资从 <span class="math inline">\(\$\)</span>4.25 上调至 <span class="math inline">\(\$\)</span>5.05，而宾夕法尼亚州维持在 <span class="math inline">\(\$\)</span>4.25。对每家公司，记录了 2 月（新政策实施前）与 11 月（新政策实施后）的员工总数。</p>
+<pre class="python"><code># load the data
+import numpy as np
+import pandas as pd
+from causaldm.learners.CEL.Panel import _env_getdata_Panel
+data_employment = _env_getdata_Panel.get_employment_CEL()
+data_employment.head()</code></pre>
+<pre class="python"><code>n_PA = len(data_employment[data_employment.state == 0])
+n_NJ = len(data_employment[data_employment.state == 1])
+n_PA, n_NJ</code></pre>
+<pre class="python"><code># calculate the estimated 
+Y_PA_feb = round(data_employment[data_employment.state == 0].total_emp_feb.sum()/n_PA,2)
+Y_PA_nov = round(data_employment[data_employment.state == 0].total_emp_nov.sum()/n_PA,2)
+Y_NJ_feb = round(data_employment[data_employment.state == 1].total_emp_feb.sum()/n_NJ,2)
+Y_NJ_nov = round(data_employment[data_employment.state == 1].total_emp_nov.sum()/n_NJ,2)
+Y_PA_feb, Y_PA_nov, Y_NJ_feb, Y_NJ_nov</code></pre>
+<p>三列的定义：</p>
+<ul>
+<li><p><code>State</code>：PA(0) 与 NJ(1)</p></li>
+<li><p><code>total_emp_feb</code>：1992 年 2 月员工总数</p></li>
+<li><p><code>total_emp_nov</code>：1992 年 11 月员工总数</p></li>
+</ul>
+<p>本例中，我们将新泽西州餐馆定义为处理组，宾夕法尼亚州餐馆定义为对照组。先看对照组（PA 餐馆）：平均员工数 2 月为 23.38，11 月变为 21.1，得</p>
+<p><span class="math display">\[
+\hat{\mathbb{E}}[Y_1|D=0]-\hat{\mathbb{E}}[Y_0|D=0] = 21.1 - 23.38 = -2.28.
+\]</span></p>
+<p>类似地，处理组（NJ 餐馆）平均员工数 2 月为 20.43，11 月变为 20.9，得</p>
+<p><span class="math display">\[
+\hat{\mathbb{E}}[Y_1|D=0]-\hat{\mathbb{E}}[Y_0|D=0] = 20.9 - 20.43 = 0.47.
+\]</span></p>
+<p>（注：原文第二式条件写作 <span class="math inline">\(D=0\)</span>，按语境应为 <span class="math inline">\(D=1\)</span>。）</p>
+<p>按双重差分表达式，州最低工资上调对就业有正向影响，平均处理效应估计为</p>
+<p><span class="math display">\[
+\hat{\tau} = \hat{\mathbb{E}}[Y_1|D=1]-\hat{\mathbb{E}}[Y_1|D=0]-\hat{\mathbb{E}}[Y_0|D=1]+\hat{\mathbb{E}}[Y_0|D=0] =  0.47 - (-2.28) = 2.75.
+\]</span></p>
+<h2 id="时变-att">时变 ATT</h2>
+<p>记号：</p>
+<ul>
+<li><p><span class="math inline">\(G_i\in\{0,1\}\)</span>：状态指示变量，表示单元 <span class="math inline">\(i\)</span> 属于对照组还是处理组；</p></li>
+<li><p><span class="math inline">\(T_i\in\{0,1\}\)</span>：观测时间指示，<span class="math inline">\(T_i=0\)</span> 若 <span class="math inline">\(0\leq t\leq T_0\)</span>，<span class="math inline">\(T_i=1\)</span> 若 <span class="math inline">\(T_0+1\leq T_i\leq T_0+T_1\)</span>。</p></li>
+</ul>
+<p>若单元 <span class="math inline">\(i\)</span> 来自处理组则 <span class="math inline">\(G_i=1\)</span>，来自对照组则 <span class="math inline">\(G_i=0\)</span>。类似地，若单元处于处理后时期则 <span class="math inline">\(T_i=1\)</span>，处理前时期则 <span class="math inline">\(T_i=0\)</span>。观测结局为</p>
+<p><span class="math display">\[
+Y_i = (1-G_iT_i)\cdot Y_i(0) + G_iT_i\cdot Y_i(1),
+\]</span></p>
+<p>其中 <span class="math inline">\(Y_i(a)\)</span> 表示在动作 <span class="math inline">\(A=a\)</span> 下会观测到的潜在结果。</p>
+<p><span class="math inline">\(m\)</span> 个处理单元在处理时点前后平均结局之差为</p>
+<p><span class="math display">\[
+D_{\text{tr}} = \frac{1}{m} \sum_{i=1}^m\Big[\frac{1}{T_1}\sum_{t=T_0+1}^{T_0+T_1} Y_{i,t}-\frac{1}{T_0} \sum_{t=1}^{T_0} Y_{i,t}\Big]
+\]</span></p>
+<p>类似地，<span class="math inline">\(n\)</span> 个对照单元在处理时点前后平均结局之差为</p>
+<p><span class="math display">\[
+D_{\text{co}} = \frac{1}{n} \sum_{i=m+1}^{m+n}\Big[\frac{1}{T_1}\sum_{t=T_0+1}^{T_0+T_1} Y_{i,t}-\frac{1}{T_0}\sum_{t=1}^{T_0} Y_{i,t}\Big]
+\]</span></p>
+<p>在平行趋势假设下，我们可以减去并非由处理干预引起的变化：</p>
+<p><span class="math display">\[
+\hat{\Delta} = D_{\text{tr}} - D_{\text{co}} = \frac{1}{m} \sum_{i=1}^m\Big[\frac{1}{T_1}\sum_{t=T_0+1}^{T_0+T_1} Y_{i,t}-\frac{1}{T_0} \sum_{t=1}^{T_0} Y_{i,t}\Big] - \frac{1}{n} \sum_{i=m+1}^{m+n}\Big[\frac{1}{T_1}\sum_{t=T_0+1}^{T_0+T_1} Y_{i,t}-\frac{1}{T_0}\sum_{t=1}^{T_0} Y_{i,t}\Big].
+\]</span></p>
+<h1 id="参考文献">参考文献</h1>
+<ol type="1">
+<li><p>Lechner, Michael. “The estimation of causal effects by difference-in-difference methods.” Foundations and Trends® in Econometrics 4.3 (2011): 165-224.</p></li>
+<li><p>Goodman-Bacon, Andrew. “Difference-in-differences with variation in treatment timing.” Journal of Econometrics 225.2 (2021): 254-277.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/26_%E5%8F%8C%E9%87%8D%E5%B7%AE%E5%88%86_DiD.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(26);</script>
+</body>
+</html>

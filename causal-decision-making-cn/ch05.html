@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 因果推断预备知识 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 05 章 · 预备知识</div>
+<article class="content">
+<h1 id="因果推断预备知识">因果推断预备知识</h1>
+<p>经典统计推断关注目标总体中不同变量之间的关联关系。然而在科学研究中，我们往往关心因果关系：动作 <span class="math inline">\(A\)</span> 是否导致 <span class="math inline">\(R\)</span>？本节将在 Neyman、Rubin、Robins 等人倡导的潜在结果框架下，着重建立并估计动作或干预与后续响应之间的因果关系。</p>
+<p>我们用变量 <span class="math inline">\(A\)</span> 表示处理（干预、动作），它可以是离散或连续随机变量构成的向量。为简化起见，考虑最简单的情形：<span class="math inline">\(A\)</span> 为二元指示变量，即 <span class="math inline">\(A \in \{0, 1\}\)</span>，表示两种不同的干预，例如为推广新应用获取新用户时的「投放广告」与「不投放广告」。用 <span class="math inline">\(Y\)</span> 表示关注的响应，例如是否转化（下载新应用）。新应用的广告既可以在随机对照实验中随机分配给一部分用户，也可以在观测研究中依据基线特征对用户实施干预。可用数据可概括为 <span class="math inline">\(Z_i = (S_i, A_i, R_i), i=1, \cdots, n\)</span>，其中对第 <span class="math inline">\(i\)</span> 个样本，<span class="math inline">\(S_i\)</span> 表示干预前收集的个体协变量，<span class="math inline">\(A_i\)</span> 为所接受的处理，<span class="math inline">\(R_i\)</span> 为响应。我们感兴趣的是建立 <span class="math inline">\(A\)</span> 与 <span class="math inline">\(R\)</span> 之间的因果关系。</p>
+<h2 id="潜在结果">潜在结果</h2>
+<p>在潜在结果框架下，我们假设对每一种处理都存在一个潜在结果 <span class="math inline">\(R^*(t)\)</span>，表示从总体中随机抽取的个体若被给予处理 <span class="math inline">\(A=t\)</span> 时的响应。因此，当存在两种处理时，<span class="math inline">\(R^*(0)\)</span> 与 <span class="math inline">\(R^*(1)\)</span> 分别表示该个体被给予 <span class="math inline">\(A=0\)</span> 与 <span class="math inline">\(A=1\)</span> 时的响应。<span class="math inline">\(R^*(0)\)</span> 与 <span class="math inline">\(R^*(1)\)</span> 有时被称为反事实随机变量，因为在现实中二者无法同时被观测，它们对应的是与个体实际接受处理相反的假设情形下的取值。借助潜在结果概念，可将个体层面的因果处理效应定义为 <span class="math inline">\(\{R^*(1) - R^*(0)\}\)</span>。由于对任一单个个体只能观测到 <span class="math inline">\(R^*(0)\)</span> 与 <span class="math inline">\(R^*(1)\)</span> 中的一个，因此无法测量或估计特定个体的因果处理效应。</p>
+<h2 id="do-算子">do 算子</h2>
+<p>潜在结果也可以用 Pearl、Spirtes 等人倡导的 do 算子等价描述。具体而言，有 <span class="math inline">\(R^*(t) = R\{do(A=a)\}\)</span>，表示从总体中随机抽取的个体若被给予处理 <span class="math inline">\(A=a\)</span> 时的响应；其中 <span class="math inline">\(do(A=a)\)</span> 是一个数学算子，用于模拟物理干预：将 <span class="math inline">\(A\)</span> 固定为 <span class="math inline">\(a\)</span>，同时保持模型其余部分不变。</p>
+<h2 id="假设">假设</h2>
+<p>现在考虑从 <span class="math inline">\((S, A, R)\)</span> 的分布推断 <span class="math inline">\(R^*(0)\)</span> 与 <span class="math inline">\(R^*(1)\)</span> 分布所需的必要假设。</p>
+<ul>
+<li>稳定单元处理值假设（SUTVA, stable unit treatment value assumption）</li>
+</ul>
+<p><span class="math display">\[
+R_i = R_i^*(1) A_i + R_i^*(0) (1-A_i), i = 1, \cdots, n.
+\]</span></p>
+<p>即样本中第 <span class="math inline">\(i\)</span> 个接受处理 <span class="math inline">\(A_i\)</span> 的个体实际观测到的响应 <span class="math inline">\(R_i\)</span>，等于该分配处理下的潜在结果，而不依赖于分配处理所采用的具体实验条件。该假设还表明总体中个体之间不存在干扰，即任何个体的观测响应不受其他个体响应的影响。</p>
+<ul>
+<li>无未测量混杂（强可忽略性，No Unmeasured Confounders / Strong Ignorability）</li>
+</ul>
+<p><span class="math display">\[
+\{R^*(0), R^*(1)\} \perp\!\!\!\perp A|S
+\]</span></p>
+<p>我们无法利用观测研究中的数据证实或证伪这一假设。然而，若我们相信 <span class="math inline">\(X\)</span> 包含了关于处理分配的全部相关信息，则作出上述假设是合理的。</p>
+<ul>
+<li>正性假设（Positivity Assumption）</li>
+</ul>
+<p><span class="math display">\[
+0 &lt; P(A=1|S=s) &lt; 1
+\]</span></p>
+<p>该假设保证对于处理组 <span class="math inline">\(1\)</span> 中的任一给定个体，都能在处理组 <span class="math inline">\(0\)</span> 中找到相似个体，反之亦然。</p>
+<h2 id="平均处理效应">平均处理效应</h2>
+<p><span class="math inline">\(\text{ATE} = E[R^*(1) - R^*(0)] = E[ R|do(A=1)] -  E[ R|do(A=0)]\)</span></p>
+<p>从观测数据推导平均处理效应估计量通常有三条途径：结果回归建模、倾向得分方法，以及双重稳健方法。我们将在「因果效应学习（CEL）」一章中详细介绍。</p>
+<h2 id="异质性处理效应">异质性处理效应</h2>
+<p><span class="math inline">\(\text{HTE} = E[R^*(1) - R^*(0)|S=s] = E[ R|do(A=1),S=s] -  E[ R|do(A=0),S=s]\)</span></p>
+<p>与 ATE 不同，HTE 旨在捕捉由个体状态信息差异引起的处理效应异质性。针对 HTE 估计已有大量方法，我们将在「因果效应学习（CEL）」一章中详细介绍。</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/05_%E5%9B%A0%E6%9E%9C%E6%8E%A8%E6%96%AD%E9%A2%84%E5%A4%87%E7%9F%A5%E8%AF%86.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(5);</script>
+</body>
+</html>

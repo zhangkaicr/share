@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>15 **1. S-learner** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 15 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="1-s-learner"><strong>1. S-learner</strong></h1>
+<p>我们要介绍的第一个估计量是 S-learner，亦称「单一学习器（single learner）」。它是 HTE 估计中最基础的学习器之一，实现非常简单。</p>
+<p>在因果推断的三个常用假设下，即 (1) 一致性、(2) 无未测量混杂（NUC）、(3) 正性假设，异质性处理效应可由观测数据识别：</p>
+<p><span class="math display">\[
+\tau(s)=\mathbb{E}[R|S,A=1]-\mathbb{E}[R|S,A=0].
+\]</span></p>
+<p>S-learner 的基本思想是拟合 <span class="math inline">\(\mathbb{E}[R|S,A]\)</span> 的模型，再构造 plug-in 估计量。具体算法可概括为：</p>
+<p><strong>步骤 1：</strong> 用任意监督式机器学习算法估计响应函数 <span class="math inline">\(\mu(s,a):=\mathbb{E}[R|S=s,A=a]\)</span>；</p>
+<p><strong>步骤 2：</strong> S-learner 对 HTE 的估计为</p>
+<p><span class="math display">\[
+\hat{\tau}_{\text{S-learner}}(s)=\hat\mu(s,1)-\hat\mu(s,0).
+\]</span></p>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from causaldm.learners.CEL.Single_Stage import _env_getdata_CEL</code></pre>
+<h1 id="movielens-数据">MovieLens 数据</h1>
+<pre class="python"><code># Get the MovieLens data
+MovieLens_CEL = _env_getdata_CEL.get_movielens_CEL()
+MovieLens_CEL.pop(MovieLens_CEL.columns[0])
+
+# Remove irrelevant columns
+MovieLens_CEL = MovieLens_CEL[MovieLens_CEL.columns.drop([&#39;Comedy&#39;,&#39;Action&#39;, &#39;Thriller&#39;, &#39;Sci-Fi&#39;])]
+MovieLens_CEL</code></pre>
+<p>在该选定数据集中，我们仅考虑两类电影的比较：<code>Drama</code> 与 <code>Sci-Fi</code>。即未观看 <code>Drama</code> 的用户则改为接触 <code>Sci-Fi</code> 电影。</p>
+<pre class="python"><code>n = len(MovieLens_CEL)
+userinfo_index = np.array([3,5,6,7,8,9,10])
+SandA = MovieLens_CEL.iloc[:, np.array([3,4,5,6,7,8,9,10])]</code></pre>
+<pre class="python"><code># S-learner
+np.random.seed(0)
+S_learner = GradientBoostingRegressor(max_depth=5)
+#S_learner = LinearRegression()
+#SandA = np.hstack((S.to_numpy(),A.to_numpy().reshape(-1,1)))
+S_learner.fit(SandA, MovieLens_CEL[&#39;rating&#39;])</code></pre>
+<pre class="python"><code>SandA_all1 = SandA.copy()
+SandA_all0 = SandA.copy()
+SandA_all1.iloc[:,1]=np.ones(n)
+SandA_all0.iloc[:,1]=np.zeros(n)
+
+HTE_S_learner = S_learner.predict(SandA_all1) - S_learner.predict(SandA_all0)</code></pre>
+<p>我们聚焦随机抽取的三位用户的估计 HTE：</p>
+<pre class="python"><code>print(&quot;S-learner:  &quot;,HTE_S_learner[np.array([0,1000,5000])])</code></pre>
+<pre class="python"><code>ATE_S_learner = np.sum(HTE_S_learner)/n
+print(&quot;Choosing Drama instead of Sci-Fi is expected to improve the rating of all users by&quot;,round(ATE_S_learner,4), &quot;out of 5 points.&quot;)</code></pre>
+<p><strong>结论：</strong> 从 S-learner 估计的 ATE 可以看出，人们更倾向于给剧情片打高于科幻片的评分。</p>
+<h1 id="参考文献">参考文献</h1>
+<ol type="1">
+<li>Kunzel, S. R., Sekhon, J. S., Bickel, P. J., and Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. Proceedings of the national academy of sciences 116, 4156–4165.</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/15_1._S-learner.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(15);</script>
+</body>
+</html>

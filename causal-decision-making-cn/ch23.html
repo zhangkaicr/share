@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>23 中介分析 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 23 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="中介分析">中介分析</h1>
+<p>在因果效应估计中，我们旨在评估特定处理 <span class="math inline">\(A\)</span> 对目标结局 <span class="math inline">\(Y\)</span> 的效应。然而，还可能存在其他既受处理影响、同时又影响结局的变量，我们将其记为<strong>中介变量（Mediators）</strong> <span class="math inline">\(M\)</span>。</p>
+<p>借用 [4] 中的一个经典例子来说明中介分析的必要性：研究者希望评估避孕药对血栓发生率的直接效应；但众所周知，避孕药通过降低怀孕概率，对血栓还存在负向的间接效应。在此例中，我们希望在独立于婚姻状况及研究中可能未纳入的其他中介变量的意义下，估计避孕药对血栓的效应，以获得可靠且一致的结论。</p>
+<pre class="python"><code>from IPython import display
+display.Image(&quot;CEL-Mediation-IID.png&quot;)</code></pre>
+<h2 id="定义">定义</h2>
+<p>在一般中介分析中，处理对结局产生效应有两条可能路径：</p>
+<ol type="1">
+<li><p>从处理到结局的直接路径，记为 <span class="math inline">\(A\rightarrow R\)</span>；</p></li>
+<li><p>经中介变量 <span class="math inline">\(M\)</span> 从处理到结局的间接路径，记为 <span class="math inline">\(A\rightarrow M\rightarrow R\)</span>。</p></li>
+</ol>
+<p>更具体地，当把动作从 <span class="math inline">\(A=a_0\)</span> 调整为 <span class="math inline">\(A=a_1\)</span> 时，定义总效应（TE）、自然直接效应（DE）与自然间接效应（IE）如下：</p>
+<p><span class="math display">\[
+\begin{aligned}
+\text{TE}&amp;= \mathbb{E}[R|do(A=a_1)]-\mathbb{E}[R|do(A=a_0)]\\
+\text{DE}&amp;= \mathbb{E}[R|do(A=a_1,M=m^{(a_0)})]-\mathbb{E}[R|do(A=a_0)]\\
+\text{IE}&amp;= \mathbb{E}[R|do(A=a_0,M=m^{(a_1)})]-\mathbb{E}[R|do(A=a_0)]
+\end{aligned}
+\]</span></p>
+<p>在潜在结果结构下，定义 <span class="math inline">\(M_a\)</span> 为处理 <span class="math inline">\(A=a\)</span> 时的潜在中介变量，定义 <span class="math inline">\(R_{a,m}\)</span> 为在 <span class="math inline">\((A=a, M=m)\)</span> 下会观测到的潜在结局/奖励。部分文献中上述效应也可等价写成</p>
+<p><span class="math display">\[
+\begin{aligned}
+\text{TE}&amp;= \mathbb{E}[R_{a_1,m_{a_1}}]-\mathbb{E}[R_{a_0,m_{a_0}}]\\
+\text{DE}&amp;= \mathbb{E}[R_{a_1,m_{a_0}}]-\mathbb{E}[R_{a,m_{a_0}}]\\
+\text{IE}&amp;= \mathbb{E}[R_{a_1,m_{a_1}}]-\mathbb{E}[R_{a_1,m_{a_0}}]
+\end{aligned}
+\]</span></p>
+<h2 id="识别">识别</h2>
+<p>假设：</p>
+<ol type="1">
+<li><p><code>一致性</code>：当 <span class="math inline">\(A=a\)</span> 时 <span class="math inline">\(M_a = M\)</span>；当 <span class="math inline">\(A=a, M=m\)</span> 时 <span class="math inline">\(R_{a,m}=R\)</span>。</p></li>
+<li><p><code>无未测量混杂</code>（即 <code>NUC</code>）：<span class="math inline">\(\{R_{a&#39;,m},M_a\}\perp A|X\)</span>，且 <span class="math inline">\(R_{a&#39;,m}\perp M|A=a,X\)</span>。</p></li>
+<li><p><code>正性</code>：对每个 <span class="math inline">\(m\in \mathcal{M}\)</span> 有 <span class="math inline">\(p(m|A,X)&gt;0\)</span>，对每个 <span class="math inline">\(a\in \mathcal{A}\)</span> 有 <span class="math inline">\(p(a|X)&gt;0\)</span>。</p></li>
+</ol>
+<p>在上述三个假设下，Imai 等 [3] 证明了二值动作空间中 <span class="math inline">\(\mathbb{E}[R_{1,M_0}]\)</span> 与 <span class="math inline">\(\mathbb{E}[R_{a,M_a}]\)</span> 的可识别性：</p>
+<p><span class="math display">\[
+\begin{aligned}
+\mathbb{E}[R_{1,M_0}] &amp;= \int\int \mathbb{E}[R|A=1,M=m,S=s]p(m|A=0,S=s)p(s) d\mu(m,s)\\
+\mathbb{E}[R_{a,M_a}] &amp;= \int\int \mathbb{E}[R|A=a,M=m,S=s]p(m|A=a,S=s)p(s) d\mu(m,s)
+\end{aligned}
+\]</span></p>
+<h2 id="估计">估计</h2>
+<p>本节介绍在无未测量混杂（NUC）假设成立时，中介分析中常用的三种估计量。</p>
+<h3 id="1-直接估计量">1. 直接估计量</h3>
+<p>第一种是直接方法，即基于上述识别结果的 plug-in 估计量。由于 TE、DE 与 IE 均可写为 <span class="math inline">\(\mathbb{E}[R_{a,m_{a&#39;}}]\)</span> 的函数，只需对任意 <span class="math inline">\(a, a&#39;\in \mathcal{A}\)</span> 分别估计并构造如下 DM 估计量：</p>
+<p><span class="math display">\[
+\begin{aligned}
+\widehat{\text{DE}}_{\text{DM}}&amp;= \frac{1}{N}\sum_{i,m} \bigg\{R(S_i,a_1,m)p(m|S_i,a_0)-R(S_i,a_0,m)p(m|S_i,a_0)\bigg\}\\
+\widehat{\text{IE}}_{\text{DM}}&amp;= \frac{1}{N}\sum_{i,m} \bigg\{R(S_i,a_1,m)p(m|S_i,a_1)- R(S_i,a_1,m)p(m|S_i,a_0)\bigg\}
+\end{aligned}
+\]</span></p>
+<h3 id="2-ipw-估计量">2. IPW 估计量</h3>
+<p>文献中第二种估计量称为逆概率加权估计量，与 ATE 中的 IPW 估计量类似。在存在中介变量时，DE 与 IE 的 IPW 估计量 [2] 为</p>
+<p><span class="math display">\[
+\begin{aligned}
+\widehat{\text{DE}}_{\text{IPW}}&amp;= \frac{1}{N}\sum_{i=1}^N \bigg\{\frac{\mathbb{1}\{A_i=a_1\}\rho(S_i,A_i,M_i)}{p_a(A_i|S_i)}-\frac{\mathbb{1}\{A_i=a_0\}}{p_a(A_i|S_i)}\bigg\}\cdot R_i\\
+\widehat{\text{IE}}_{\text{IPW}}&amp;= \frac{1}{N}\sum_{i=1}^N \bigg\{\frac{\mathbb{1}\{A_i=a_1\}}{p_a(A_i|S_i)}-\frac{\mathbb{1}\{A_i=a_1\}\rho(S_i,A_i,M_i)}{p_a(A_i|S_i)}\bigg\}\cdot R_i
+\end{aligned}
+\]</span></p>
+<p>其中 <span class="math inline">\(\rho(S,A,M)=\frac{p(M|S,A=a_0)}{p(M|S,A)}\)</span> 为用于校正分布偏移所致偏倚的概率比。</p>
+<h3 id="3-多重稳健mr估计量">3. 多重稳健（MR）估计量</h3>
+<p>最后一种称为多重稳健估计量，由 Tchetgen 与 Shpitser [5] 基于半参数理论中的高效影响函数提出。DE 与 IE 的最终 MR 估计量为</p>
+<p><span class="math display">\[
+\begin{aligned}
+\widehat{\text{DE}}_{\text{MR}}&amp;= \frac{1}{N}\sum_{i=1}^N \bigg[\frac{\mathbb{1}\{A_i=a_1\}}{p_a(A_i|S_i)}\rho(S_i,A_i,M_i)\big\{R_i-\mathbb{E}[R|S_i,A_i=1,M_i]\big\}\\
+&amp;+\frac{\mathbb{1}\{A_i=a_0\}}{p_a(A_i|S_i)}\big\{\mathbb{E}[R|S_i,A_i=1,M_i]-R_i-\eta(a_1,a_0,S)+\eta(a_0,a_0,S)\big\}+\eta(a_1,a_0,S)-\eta(a_0,a_0,S)\big\}\bigg]\\
+\widehat{\text{IE}}_{\text{MR}}&amp;= \frac{1}{N}\sum_{i=1}^N \bigg[\frac{\mathbb{1}\{A_i=a_1\}}{p_a(A_i|S_i)}\Big\{R_i-\eta(a_1,a_1,S)-\rho(S_i,A_i,M_i)\big\{R_i-\mathbb{E}[R|S_i,A=1,M_i]\big\}\Big\}\\
+&amp;-\frac{\mathbb{1}\{A_i=a_0\}}{p_a(A_i|S_i)}\big\{\mathbb{E}[R|S_i,A=1,M_i]-\eta(a_1,a_0,S_i)\big\}+\eta(a_1,a_1,S_i)-\eta(a_1,a_0,S_i)\bigg]
+\end{aligned}
+\]</span></p>
+<h2 id="数据演示">数据演示</h2>
+<h3 id="1-aurora-数据">1. AURORA 数据</h3>
+<pre class="python"><code>import pandas as pd
+from causaldm.learners.CEL.MA import _env_getdata_AURORA
+AURORA_CEL = _env_getdata_AURORA.get_aurora_CEL()</code></pre>
+<pre class="python"><code>AURORA_CEL.columns</code></pre>
+<pre class="python"><code>import matplotlib.pyplot as plt
+plt.hist(AURORA_CEL[&#39;pre-trauma insomnia (cont)&#39;],bins=10)</code></pre>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+
+
+n = len(AURORA_CEL)</code></pre>
+<pre class="python"><code>state = AURORA_CEL[[&#39;Female&#39;, &#39;Age&#39;, &#39;Non-Hispanic White&#39;, &#39;Education&#39;,
+       &#39;pre-trauma physical health&#39;, &#39;pre-trauma mental health&#39;,
+       &#39;Chronic Perception of Severity of Stress&#39;, &#39;Neuroticism&#39;,
+       &#39;Childhood trauma&#39;]]
+action = AURORA_CEL[&#39;pre-trauma insomnia (cont)&#39;]
+mediator = AURORA_CEL[[&#39;peritraumatic distress&#39;, &#39;W2 acute stress disorder&#39;, &#39;W2 ptsd&#39;,
+       &#39;W2 Depression&#39;]]
+reward = AURORA_CEL[&#39;3 month ptsd&#39;]
+
+AURORA_CEL_MD = {&#39;state&#39;:state,&#39;action&#39;:action,&#39;mediator&#39;:mediator,&#39;reward&#39;:reward}</code></pre>
+<pre class="python"><code>action[np.where(action&gt;=0)[0]] = 1
+action[np.where(action&lt;0)[0]] = 0</code></pre>
+<pre class="python"><code>from causaldm.causaldm.learners.Causal_Effect_Learning.Mediation_Analysis.ME_Single import ME_Single</code></pre>
+<pre class="python"><code># Control Policy
+def control_policy(state = None, dim_state=None, action=None, get_a = False):
+    if get_a:
+        action_value = np.array([0])
+    else:
+        state = np.copy(state).reshape(-1,dim_state)
+        NT = state.shape[0]
+        if action is None:
+            action_value = np.array([0]*NT)
+        else:
+            action = np.copy(action).flatten()
+            if len(action) == 1 and NT&gt;1:
+                action = action * np.ones(NT)
+            action_value = 1-action
+    return action_value
+
+def target_policy(state, dim_state = 1, action=None):
+    state = np.copy(state).reshape((-1, dim_state))
+    NT = state.shape[0]
+    pa = 1 * np.ones(NT)
+    if action is None:
+        if NT == 1:
+            pa = pa[0]
+            prob_arr = np.array([1-pa, pa])
+            action_value = np.random.choice([0, 1], 1, p=prob_arr)
+        else:
+            raise ValueError(&#39;No random for matrix input&#39;)
+    else:
+        action = np.copy(action).flatten()
+        action_value = pa * action + (1-pa) * (1-action)
+    return action_value</code></pre>
+<pre class="python"><code>problearner_parameters = {&quot;splitter&quot;:[&quot;best&quot;,&quot;random&quot;], &quot;max_depth&quot; : range(1,50)},
+Direct_est = ME_Single(AURORA_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 9, dim_mediator = 4, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;Direct&#39;)
+
+Direct_est.estimate_DE_ME()
+Direct_est.est_DE, Direct_est.est_ME, Direct_est.est_TE,</code></pre>
+<pre class="python"><code>IPW_est = ME_Single(AURORA_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 9, dim_mediator = 4, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;IPW&#39;)
+
+IPW_est.estimate_DE_ME()
+IPW_est.est_DE, IPW_est.est_ME, IPW_est.est_TE,</code></pre>
+<pre class="python"><code>Robust_est = ME_Single(AURORA_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 9, dim_mediator = 4, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;Robust&#39;)
+
+Robust_est.estimate_DE_ME()
+Robust_est.est_DE, Robust_est.est_ME, Robust_est.est_TE,</code></pre>
+<pre class="python"><code>Robust_DE = np.zeros(5)
+Robust_IE = np.zeros(5)
+Robust_TE = np.zeros(5)
+
+Robust_DE[0] = Robust_est.est_DE
+Robust_IE[0] = Robust_est.est_ME
+Robust_TE[0] = Robust_est.est_TE</code></pre>
+<pre class="python"><code>for i in range(1,5):
+    mediator_1d = mediator.iloc[:,i-1]
+    AURORA_CEL_1D = {&#39;state&#39;:state,&#39;action&#39;:action,&#39;mediator&#39;:mediator_1d,&#39;reward&#39;:reward}
+
+    Robust_est = ME_Single(AURORA_CEL_1D, r_model = &#39;OLS&#39;,
+                         problearner_parameters = problearner_parameters,
+                         truncate = 50, 
+                         target_policy=target_policy, control_policy = control_policy, 
+                         dim_state = 9, dim_mediator = 1, 
+                         expectation_MCMC_iter = 50,
+                         nature_decomp = True,
+                         seed = 10,
+                         method = &#39;Robust&#39;)
+
+    Robust_est.estimate_DE_ME()
+    Robust_DE[i] = Robust_est.est_DE
+    Robust_IE[i] = Robust_est.est_ME
+    Robust_TE[i] = Robust_est.est_TE</code></pre>
+<pre class="python"><code>Mediators_index = [&quot;Overall&quot;]
+Mediators_index.append(mediator.columns.values)
+print(Mediators_index)</code></pre>
+<pre class="python"><code>df = pd.DataFrame()
+df[&#39;Mediators&#39;] = np.array([&#39;Four mediators in Total&#39;,&#39;peritraumatic distress&#39;, &#39;W2 acute stress disorder&#39;, &#39;W2 ptsd&#39;,&#39;W2 Depression&#39;])
+
+
+df[&#39;DE&#39;] = np.round(Robust_DE.reshape(-1, 1), 3)
+df[&#39;IE&#39;] = np.round(Robust_IE.reshape(-1, 1), 3)
+df[&#39;TE&#39;] = np.round(Robust_TE.reshape(-1, 1), 3)
+
+df</code></pre>
+<h4 id="处理效应">处理效应</h4>
+<pre class="python"><code>n = len(AURORA_CEL)
+#userinfo_index = np.array([3,5,6,7,8,9,10])
+SandA = AURORA_CEL[[&#39;Female&#39;, &#39;Age&#39;, &#39;Non-Hispanic White&#39;, &#39;Education&#39;,
+       &#39;pre-trauma physical health&#39;, &#39;pre-trauma mental health&#39;,
+       &#39;Chronic Perception of Severity of Stress&#39;, &#39;Neuroticism&#39;,
+       &#39;Childhood trauma&#39;,&#39;pre-trauma insomnia (cont)&#39;]]</code></pre>
+<pre class="python"><code>SandA</code></pre>
+<pre class="python"><code># S-learner
+np.random.seed(0)
+S_learner = GradientBoostingRegressor(max_depth=5)
+S_learner.fit(SandA, reward)</code></pre>
+<pre class="python"><code>SandA_all1 = SandA.copy()
+SandA_all0 = SandA.copy()
+SandA_all1[&#39;pre-trauma insomnia (cont)&#39;]=np.ones(n)
+SandA_all0[&#39;pre-trauma insomnia (cont)&#39;]=np.zeros(n)
+
+ATE_DM = np.sum(S_learner.predict(SandA_all1) - S_learner.predict(SandA_all0))/n</code></pre>
+<pre class="python"><code>ATE_DM</code></pre>
+<pre class="python"><code># propensity score model fitting
+from sklearn.linear_model import LogisticRegression
+
+ps_model = LogisticRegression()
+ps_model.fit(state,  action)</code></pre>
+<pre class="python"><code>pi_S = ps_model.predict_proba(state)
+ATE_IS = np.sum((action/pi_S[:,1] - (1-action)/pi_S[:,0])*reward)/n</code></pre>
+<pre class="python"><code>ATE_IS</code></pre>
+<pre class="python"><code>np.sum(action*(reward-S_learner.predict(SandA_all1))/pi_S[:,1] - (1-action)*(reward-S_learner.predict(SandA_all0))/pi_S[:,0])/n</code></pre>
+<pre class="python"><code># combine the DM estimator and IS estimator
+ATE_DR = ATE_DM + np.sum(action*(reward-S_learner.predict(SandA_all1))/pi_S[:,1] - (1-action)*(reward-S_learner.predict(SandA_all0))/pi_S[:,0])/n
+ATE_DR</code></pre>
+<pre class="python"><code># mediation effect
+df = pd.DataFrame(columns=[&#39;DE&#39;,&#39;IE&#39;,&#39;TE&#39;],index=[&#39;four mediators in total&#39;])
+df.iloc[0,] = [round(Robust_est.est_DE,3), round(Robust_est.est_ME,3), round(Robust_est.est_TE,3)]
+df</code></pre>
+<pre class="python"><code># treatment effect
+df = pd.DataFrame(columns=[&#39;DM&#39;,&#39;IS&#39;,&#39;DR&#39;],index=[&#39;treatment effect&#39;])
+df.iloc[0,] = [round(ATE_DM,3), round(ATE_IS,3), round(ATE_DR,3)]
+df</code></pre>
+<h3 id="2-covid-19-数据">2. COVID-19 数据</h3>
+<pre class="python"><code>import os
+import pandas as pd
+Covid19_CEL = pd.read_csv(&#39;./causaldm/data/covid19.csv&#39;)</code></pre>
+<pre class="python"><code>Covid19_CEL</code></pre>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+
+
+n = len(Covid19_CEL)</code></pre>
+<pre class="python"><code>state = np.zeros(n).reshape(-1, 1)
+#state = np.array(Covid19_CEL[&#39;Beijing&#39;]).reshape(-1, 1)
+action = np.array(Covid19_CEL[&#39;A&#39;])
+mediator = np.array(Covid19_CEL[&#39;Y&#39;])
+reward = np.array(Covid19_CEL[&#39;Tianjin&#39;])
+MovieLens_CEL_MD = {&#39;state&#39;:state,&#39;action&#39;:action,&#39;mediator&#39;:mediator,&#39;reward&#39;:reward}</code></pre>
+<pre class="python"><code>from causaldm.causaldm.learners.Causal_Effect_Learning.Mediation_Analysis.ME_Single import ME_Single</code></pre>
+<pre class="python"><code># Control Policy
+def control_policy(state = None, dim_state=None, action=None, get_a = False):
+    if get_a:
+        action_value = np.array([0])
+    else:
+        state = np.copy(state).reshape(-1,dim_state)
+        NT = state.shape[0]
+        if action is None:
+            action_value = np.array([0]*NT)
+        else:
+            action = np.copy(action).flatten()
+            if len(action) == 1 and NT&gt;1:
+                action = action * np.ones(NT)
+            action_value = 1-action
+    return action_value
+
+def target_policy(state, dim_state = 1, action=None):
+    state = np.copy(state).reshape((-1, dim_state))
+    NT = state.shape[0]
+    pa = 1 * np.ones(NT)
+    if action is None:
+        if NT == 1:
+            pa = pa[0]
+            prob_arr = np.array([1-pa, pa])
+            action_value = np.random.choice([0, 1], 1, p=prob_arr)
+        else:
+            raise ValueError(&#39;No random for matrix input&#39;)
+    else:
+        action = np.copy(action).flatten()
+        action_value = pa * action + (1-pa) * (1-action)
+    return action_value</code></pre>
+<pre class="python"><code>problearner_parameters = {&quot;splitter&quot;:[&quot;best&quot;,&quot;random&quot;], &quot;max_depth&quot; : range(1,50)},
+Direct_est = ME_Single(MovieLens_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 1, dim_mediator = 1, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;Direct&#39;)
+
+Direct_est.estimate_DE_ME()
+Direct_est.est_DE, Direct_est.est_ME, Direct_est.est_TE,</code></pre>
+<pre class="python"><code>IPW_est = ME_Single(MovieLens_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 1, dim_mediator = 1, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;IPW&#39;)
+
+IPW_est.estimate_DE_ME()
+IPW_est.est_DE, IPW_est.est_ME, IPW_est.est_TE,</code></pre>
+<pre class="python"><code>Robust_est = ME_Single(MovieLens_CEL_MD, r_model = &#39;OLS&#39;,
+                     problearner_parameters = problearner_parameters,
+                     truncate = 50, 
+                     target_policy=target_policy, control_policy = control_policy, 
+                     dim_state = 1, dim_mediator = 1, 
+                     expectation_MCMC_iter = 50,
+                     nature_decomp = True,
+                     seed = 10,
+                     method = &#39;Robust&#39;)
+
+Robust_est.estimate_DE_ME()
+Robust_est.est_DE, Robust_est.est_ME, Robust_est.est_TE,</code></pre>
+<pre class="python"><code>Robust_DE = np.zeros(30)
+Robust_IE = np.zeros(30)
+Robust_TE = np.zeros(30)
+
+
+for i in range(1,31):
+    state = np.zeros(n).reshape(-1, 1)
+    #state = np.array(Covid19_CEL[&#39;Beijing&#39;]).reshape(-1, 1)
+    action = np.array(Covid19_CEL[&#39;A&#39;])
+    mediator = np.array(Covid19_CEL[&#39;Y&#39;])
+    reward = np.array(Covid19_CEL.iloc[:,i])
+    MovieLens_CEL_MD = {&#39;state&#39;:state,&#39;action&#39;:action,&#39;mediator&#39;:mediator,&#39;reward&#39;:reward}
+
+    MovieLens_CEL_MD
+    Robust_est = ME_Single(MovieLens_CEL_MD, r_model = &#39;OLS&#39;,
+                         problearner_parameters = problearner_parameters,
+                         truncate = 50, 
+                         target_policy=target_policy, control_policy = control_policy, 
+                         dim_state = 1, dim_mediator = 1, 
+                         expectation_MCMC_iter = 50,
+                         nature_decomp = True,
+                         seed = 10,
+                         method = &#39;Robust&#39;)
+
+    Robust_est.estimate_DE_ME()
+    Robust_DE[i-1] = Robust_est.est_DE
+    Robust_IE[i-1] = Robust_est.est_ME
+    Robust_TE[i-1] = Robust_est.est_TE</code></pre>
+<pre class="python"><code># Analysis of causal effects of 2020 Hubei lockdowns on reducing the COVID-19 spread in China regulated by Chinese major cities outside Hubei
+df = pd.DataFrame()
+df[&#39;cities&#39;] = np.array(Covid19_CEL.columns.values[1:31])
+
+
+df[&#39;DE&#39;] = np.round(Robust_DE.reshape(-1, 1), 3)
+df[&#39;IE&#39;] = np.round(Robust_IE.reshape(-1, 1), 3)
+df[&#39;TE&#39;] = np.round(Robust_TE.reshape(-1, 1), 3)
+
+df</code></pre>
+<h2 id="参考文献">参考文献</h2>
+<ol type="1">
+<li><p>Hicks, Raymond and Dustin Tingley (2011). “Causal mediation analysis”. In: The Stata Journal 11.4, pp. 605–619.</p></li>
+<li><p>Hong, Guanglei et al. (2010). “Ratio of mediator probability weighting for estimating natural direct and indirect effects”. In: Proceedings of the American Statistical Association, biometrics section. Alexandria, VA, USA, pp. 2401–2415.</p></li>
+<li><p>Imai, Kosuke, Luke Keele, and Dustin Tingley (2010). “A general approach to causal mediation analysis.”. In: Psychological methods 15.4, p. 309.</p></li>
+<li><p>Pearl, Judea (2022). “Direct and indirect effects”. In: Probabilistic and causal inference: The works of Judea Pearl, pp. 373–392.</p></li>
+<li><p>Tchetgen, Eric J Tchetgen and Ilya Shpitser (2012). “Semiparametric theory for causal mediation analysis: efficiency bounds, multiple robustness, and sensitivity analysis”. In: Annals of statistics 40.3, p. 1816.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/23_%E4%B8%AD%E4%BB%8B%E5%88%86%E6%9E%90.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(23);</script>
+</body>
+</html>

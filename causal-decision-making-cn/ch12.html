@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12 **单阶段——范式 1** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 12 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="单阶段范式-1"><strong>单阶段——范式 1</strong></h1>
+<h2 id="真实数据-1movielens">真实数据 1：MovieLens</h2>
+<p>MovieLens 是一个电影推荐网站，帮助用户发现电影并收集评分。单阶段因果效应学习中模拟研究的目标，是推断将用户「处理」为观看**剧情片（Drama）<strong>相对于对照电影类型</strong>科幻片（Sci-Fi）**的因果效应。这相当于对「人们相对于某类电影更喜爱/厌恶另一类电影」进行离线评估，从而为我们推荐何种电影类型以最大化用户满意度提供总体依据。</p>
+<h3 id="数据预处理">数据预处理</h3>
+<pre class="python"><code># import related packages
+import os
+import pickle
+import numpy as np
+
+from causaldm.learners.CPL4.CMAB import _env_realCMAB as _env
+data = _env.get_movielens()</code></pre>
+<pre class="python"><code>data.keys()</code></pre>
+<pre class="python"><code>data_ML = data[&#39;Individual&#39;]</code></pre>
+<pre class="python"><code>userinfo_index = np.array([3,9,11,12,13,14])
+
+users_index = data_ML.keys()
+n = len(users_index) # the number of users
+movie_generes = [&#39;Comedy&#39;, &#39;Drama&#39;, &#39;Action&#39;, &#39;Thriller&#39;, &#39;Sci-Fi&#39;]
+
+data_CEL = {}
+
+# initialize the final data we&#39;ll use in Causal Effect Learning
+for i in movie_generes:
+    data_CEL[i] = None   
+
+import pandas as pd
+for movie_genere in movie_generes:
+      for user in users_index:
+            data_CEL[movie_genere] = pd.concat([data_CEL[movie_genere] , data_ML[user][movie_genere][&#39;complete&#39;]])</code></pre>
+<pre class="python"><code>data_CEL[&#39;Comedy&#39;]</code></pre>
+<pre class="python"><code>data_CEL_all = pd.concat([data_CEL[&#39;Drama&#39;], data_CEL[&#39;Sci-Fi&#39;]]) 
+data_CEL_all = data_CEL_all.drop(columns=[&#39;Comedy&#39;, &#39;Action&#39;, &#39;Thriller&#39;, &#39;Sci-Fi&#39;])
+#data_CEL_all.to_csv(&quot;/Users/alinaxu/Documents/CDM/CausalDM/causaldm/data/MovieLens_CEL.csv&quot;)
+data_CEL_all</code></pre>
+<h3 id="用于因果效应学习cel的最终-movielens-数据">用于因果效应学习（CEL）的最终 MovieLens 数据</h3>
+<p>经预处理后，完整数据包含 175 位个体的 65,642 条观影历史。我们设定：用户选择「Drama」时处理 <span class="math inline">\(A=1\)</span>，电影属于「Sci-Fi」时 <span class="math inline">\(A=0\)</span>。</p>
+<p>处理后的数据保存于 <code>causaldm/data/MovieLens_CEL.csv</code>，后续小节将直接使用。</p>
+<h2 id="真实数据-2mimic-iii">真实数据 2：MIMIC-III</h2>
+<p><a href="https://www.kaggle.com/datasets/asjad99/mimiciii">https://www.kaggle.com/datasets/asjad99/mimiciii</a></p>
+<p>MIMIC-III 是一个大型开放获取的匿名单中心数据库，包含 2001–2012 年间某波士顿教学医院 61,532 次重症监护住院的完整临床数据。该数据集针对符合 Sepsis-3 定义标准的脓毒症患者队列，包含 47 个特征（含人口学信息、生命体征与实验室检查结果）。</p>
+<p>在因果效应学习中，我们尝试估计对患者实施某一特定干预（例如使用呼吸机）的处理效应：既可以针对特定患者的特征与生理信息估计个体化效应，也可以评估全体患者的总体处理效应。</p>
+<p>原始 MIMIC-III 数据从 <code>mimic3_sepsis_data.csv</code> 载入。为便于演示，我们选取若干代表性特征用于后续分析。</p>
+<h3 id="数据预处理-1">数据预处理</h3>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.linear_model import LinearRegression
+#from causaldm.data import mimic3_sepsis_data</code></pre>
+<pre class="python"><code># Get data
+mimic3_data = pd.read_csv(&quot;mimic3_sepsis_data.csv&quot;)
+mimic3_data.head(6)</code></pre>
+<pre class="python"><code>selected = [&#39;Glucose&#39;,&#39;paO2&#39;,&#39;PaO2_FiO2&#39;,  &#39;iv_input&#39;, &#39;SOFA&#39;,&#39;reward&#39;]
+n = 5000
+mimic3_data_selected = mimic3_data[:n][selected]
+mimic3_data_selected</code></pre>
+<pre class="python"><code>userinfo_index = np.array([0,1,2,4]) # record all the indices of patients&#39; information
+SandA = mimic3_data_selected.iloc[:, np.array([0,1,2,3,4])]
+
+data_CEL_selected = mimic3_data_selected
+data_CEL_selected.iloc[np.where(mimic3_data_selected[&#39;iv_input&#39;]!=0)[0],:] = 1
+# change the discrete action to binary
+data_CEL_selected.head(6)</code></pre>
+<h3 id="用于因果效应学习cel的最终-mimic-iii-数据">用于因果效应学习（CEL）的最终 MIMIC-III 数据</h3>
+<p>经预处理后，我们选取 4 个特征作为 CEL 中的状态变量，代表患者基线信息：</p>
+<ul>
+<li><p><strong>Glucose</strong>：患者血糖值</p></li>
+<li><p><strong>paO2</strong>：氧分压</p></li>
+<li><p><strong>PaO2_FiO2</strong>：氧分压（PaO2）/吸入氧浓度（FIO2）比值</p></li>
+<li><p><strong>SOFA</strong>：脓毒症相关器官衰竭评估评分，用于描述器官功能障碍/衰竭</p></li>
+</ul>
+<p>动作变量为 <strong>iv-input</strong>，表示给予患者的液体输注量。此外，我们将所有非零 iv-input 值设为 <span class="math inline">\(1\)</span>，以构造二值动作空间。</p>
+<p>最后一列为奖励，依据患者多方面状态综合评估得到。</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/12_%E5%8D%95%E9%98%B6%E6%AE%B5%E2%80%94%E2%80%94%E8%8C%83%E5%BC%8F1.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(12);</script>
+</body>
+</html>

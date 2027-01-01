@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11 因果中介分析 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 11 章 · 因果结构学习（CSL）</div>
+<article class="content">
+<h1 id="因果中介分析">因果中介分析</h1>
+<p>在因果革命的时代，识别某一暴露对目标结局的因果效应，是众多领域中的重要问题。在一般因果图中，暴露既可能对结局产生直接效应，也可能通过一组中介变量产生间接效应。因此，能够解释经由中介变量所贡献之因果机制的分析既具挑战性，又为现实所亟需。</p>
+<h2 id="基于因果发现的因果效应分析">基于因果发现的因果效应分析</h2>
+<p>识别变量间的因果性，有助于我们理解影响目标变量的关键因素、量化某一暴露对目标结局的因果效应，并利用这些效应进一步指导下游机器学习任务。下文详细介绍 Cai 等（2020）提出的基于因果发现的因果效应分析（ANOCE, Analysis of Causal Effects）。</p>
+<h3 id="来自处理的因果效应分析">来自处理的因果效应分析</h3>
+<p>设 <span class="math inline">\(A\)</span> 为暴露/处理，<span class="math inline">\(\mathbf{M}=[M_1,M_2,\cdots,M_p]^\top\)</span> 为 <span class="math inline">\(p\)</span> 维中介变量，<span class="math inline">\(R\)</span> 为目标结局。假设存在加权 DAG <span class="math inline">\(\mathcal{G}=(\mathbf{Z},B)\)</span> 刻画 <span class="math inline">\(\mathbf{Z}=[A, \mathbf{M}^\top, R]^\top\)</span> 之间的因果关系，其中 <span class="math inline">\(\mathbf{Z}\)</span> 的维度为 <span class="math inline">\(d=p+2\)</span>。下面给出 Pearl（2009）定义的总效应（<span class="math inline">\(TE\)</span>）、不经中介的自然直接效应（<span class="math inline">\(DE\)</span>）与由中介调节的自然间接效应（<span class="math inline">\(IE\)</span>）：</p>
+<p><span class="math display">\[
+\begin{split}
+TE &amp;={\partial E\{R|do(A=a)\} / \partial a}= E\{R|do(A=a+1)\}-E\{R|do(A=a)\},\\
+DE &amp;= E\{R|do(A=a+1, \mathbf{M}=\mathbf{m}^{(a)})\}-E\{R|do(A=a)\},\\
+IE &amp;= E\{R|do(A=a, \mathbf{M}=\mathbf{m}^{(a+1)})\}-E\{R|do(A=a)\},
+\end{split}
+\]</span></p>
+<p>其中 <span class="math inline">\(do(A=a)\)</span> 是用于模拟物理干预的数学算子：将 <span class="math inline">\(A\)</span> 固定为常数 <span class="math inline">\(a\)</span> 而保持模型其余部分不变，在 <span class="math inline">\(\mathcal{G}\)</span> 中对应删除指向 <span class="math inline">\(A\)</span> 的所有边并以常数 <span class="math inline">\(a\)</span> 替换 <span class="math inline">\(A\)</span>。此处 <span class="math inline">\(\mathbf{m}^{(a)}\)</span> 为设定 <span class="math inline">\(do(A=a)\)</span> 时 <span class="math inline">\(\mathbf{M}\)</span> 的取值，<span class="math inline">\(\mathbf{m}^{(a+1)}\)</span> 为设定 <span class="math inline">\(do(A=a+1)\)</span> 时 <span class="math inline">\(\mathbf{M}\)</span> 的取值。关于 do 算子的更多细节参见 Pearl（2009）。</p>
+<h3 id="来自中介变量的因果效应分析">来自中介变量的因果效应分析</h3>
+<p>首先给出单个中介变量（<span class="math inline">\(DM\)</span>）的自然直接效应定义：</p>
+<p><span class="math display">\[
+DM_i= \Big[E\{M_i|do(A=a+1)\}-E\{M_i|do(A=a)\}\Big] \times \Big[E\{R|do(A=a, M_i=m^{(a)}_i+1, \Omega_i=o^{(a)}_i)\}- E\{R|do(A=a)\}\Big],
+\]</span></p>
+<p>其中 <span class="math inline">\(m^{(a)}_i\)</span> 为设定 <span class="math inline">\(do(A=a)\)</span> 时 <span class="math inline">\(M_i\)</span> 的取值，<span class="math inline">\(\Omega_i=\mathbf{M}\setminus M_i\)</span> 为除 <span class="math inline">\(M_i\)</span> 外的中介变量集合，<span class="math inline">\(o^{(a)}_i\)</span> 为设定 <span class="math inline">\(do(A=a)\)</span> 时 <span class="math inline">\(\Omega_i\)</span> 的取值。单个中介变量的自然间接效应（<span class="math inline">\(IM\)</span>）可类似定义：</p>
+<p><span class="math display">\[
+IM_i= \Big[E\{M_i|do(A=a+1)\}-E\{M_i|do(A=a)\}\Big] \times \Big[E\{R|do(A=a, M_i=m^{(a)}_i+1)\}-E\{R|do(A=a, M_i=m^{(a)}_i+1, \Omega_i=o^{(a)}_i)\}\Big].
+\]</span></p>
+<h3 id="因果效应分析表">因果效应分析表</h3>
+<p>基于 Pearl（2009）的结果 <span class="math inline">\(TE = DE+ IE\)</span> 与上述定义，我们在表 1 中汇总 ANOCE 所定义的因果效应及其关系。首先，<span class="math inline">\(A\)</span> 对 <span class="math inline">\(Y\)</span> 的因果效应有两个来源：来自 <span class="math inline">\(A\)</span> 的直接效应，以及经由 <span class="math inline">\(p\)</span> 个中介变量 <span class="math inline">\(\mathbf{M}\)</span>（<span class="math inline">\(M_1,\cdots, M_p\)</span>）的间接效应。其次，直接来源的自由度（<span class="math inline">\(d.f.\)</span>）为 1，而间接来源来自 <span class="math inline">\(p\)</span> 个中介，自由度为 <span class="math inline">\(p\)</span>。注意间接效应的真实自由度可能小于 <span class="math inline">\(p\)</span>，因为 <span class="math inline">\(A\)</span> 未必受全部中介调节。直接来源的因果效应为 <span class="math inline">\(DE\)</span>，间接来源的为 <span class="math inline">\(IE\)</span>，其中 <span class="math inline">\(IE\)</span> 可进一步分解为 <span class="math inline">\(p\)</span> 个 <span class="math inline">\(DM\)</span>，每个分量对应某一特定中介的自然直接效应。表中最后一行表明 <span class="math inline">\(DE\)</span> 与 <span class="math inline">\(IE\)</span> 共同构成自由度为 <span class="math inline">\(p+1\)</span> 的总效应 <span class="math inline">\(TE\)</span>。</p>
+<p><img src="images/anoce_4f120ae8.png" alt="ANOCE 因果效应分析表" /></p>
+<h2 id="anoce-cvae-学习器cai-等2020">ANOCE-CVAE 学习器（Cai 等，2020）</h2>
+<p>ANOCE-CVAE 学习器（Cai 等，2020）是一种约束式因果结构学习方法，引入新颖的识别约束来刻画变量之间的时间因果关系。代码公开于匿名仓库 <a href="https://github.com/anoce-cvae/ANOCE-CVAE">https://github.com/anoce-cvae/ANOCE-CVAE</a> 。</p>
+<p>所提出算法被用于研究 2020 年湖北封城对湖北以外中国主要城市冠状病毒传播减少的因果效应。</p>
+<pre class="python"><code>import numpy as np
+import pandas as pd
+import os
+import pickle
+from utils import *</code></pre>
+<pre class="python"><code>%run train.py --data_type=&#39;realdata&#39; --real_data_file=&#39;covid19.pkl&#39; --epochs=100 --node_number=32 --sample_size=38 --batch_size=19 --rep_number=1</code></pre>
+<pre class="python"><code>import seaborn as sn
+import matplotlib.pyplot as plt  
+
+# Load results
+with open(os.path.join(&#39;&#39;, &#39;ANOCE_Results.data&#39;), &#39;rb&#39;) as data:
+    data = pickle.load(data)
+
+# Calculate the estimated causal effects
+TE, DE, IE, DM, IM = calculate_effect(data[0])</code></pre>
+<pre class="python"><code># Plot the estimated weighted adjacency matrix of B for the COVID-19 data
+plt.matshow(data[0].T, cmap = &#39;bwr&#39;, vmin = -1, vmax = 1)
+fig1 = plt.gcf()
+plt.colorbar()
+plt.show()</code></pre>
+<pre class="python"><code># Analysis of causal effects of 2020 Hubei lockdowns on reducing the COVID-19 spread in China regulated by Chinese major cities outside Hubei
+df = pd.DataFrame()
+df[&#39;cities&#39;] = np.array(pd.read_csv(&quot;covid19.csv&quot;).columns.values[1:31])
+df[&#39;DM&#39;] = np.round(np.array(DM).reshape(-1, 1), 3)
+df[&#39;IM&#39;]=np.round(np.array(IM).reshape(-1, 1), 3)
+df</code></pre>
+<pre class="python"><code># Plot the estimated (in)direct effects for selected cities.
+mt_data = np.zeros((2, 30))
+mt_data[0, :] = DM
+mt_data[1, :] = IM
+
+fig = plt.figure(figsize = (10, 3))
+ax = fig.add_subplot()
+cax = ax.matshow(mt_data, cmap = &#39;bwr&#39;, vmin = -1, vmax = 1)
+fig.colorbar(cax,shrink = 0.4, orientation = &quot;horizontal&quot;)
+
+cities_name = pd.read_csv(&quot;covid19.csv&quot;).columns.values[1: 31]
+ax.set_xticks(np.arange(len(cities_name)))
+ax.set_yticks(np.arange(len([&#39;DM&#39;, &#39;IM&#39;])))
+ax.set_xticklabels(cities_name,rotation = 90)
+ax.set_yticklabels([&#39;DM&#39;, &#39;IM&#39;])
+
+plt.show()</code></pre>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Judea Pearl et al. Causal inference in statistics: An overview. Statistics surveys, 3:96–146, 2009.</p>
+<p>[2] Pater Spirtes, Clark Glymour, Richard Scheines, Stuart Kauffman, Valerio Aimale, and Frank Wimberly. Constructing bayesian network models of gene expression networks from microarray data. 2000.</p>
+<p>[3] Markus Kalisch and Peter Bühlmann. Estimating high-dimensional directed acyclic graphs with the pc-algorithm. Journal of Machine Learning Research, 8(Mar):613–636, 2007.</p>
+<p>[4] Rajen D Shah and Jonas Peters. The hardness of conditional independence testing and the generalised covariance measure. arXiv preprint arXiv:1804.07203, 2018.</p>
+<p>[5] Shohei Shimizu, Patrik O Hoyer, Aapo Hyvärinen, and Antti Kerminen. A linear non-gaussian acyclic model for causal discovery. Journal of Machine Learning Research, 7(Oct):2003–2030, 2006.</p>
+<p>[6] Peter Bühlmann, Jonas Peters, Jan Ernest, et al. Cam: Causal additive models, high-dimensional order search and penalized regression. The Annals of Statistics, 42(6):2526–2556, 2014.</p>
+<p>[7] David Maxwell Chickering. Optimal structure identification with greedy search. Journal of machine learning research, 3(Nov):507–554, 2002.</p>
+<p>[8] Joseph Ramsey, Madelyn Glymour, Ruben Sanchez-Romero, and Clark Glymour. A million variables and more: the fast greedy equivalence search algorithm for learning high-dimensional graphical causal models, with an application to functional magnetic resonance images. International journal of data science and analytics, 3(2):121–129, 2017.</p>
+<p>[9] Xun Zheng, Bryon Aragam, Pradeep K Ravikumar, and Eric P Xing. Dags with no tears: Continuous optimization for structure learning. In Advances in Neural Information Processing Systems, pp. 9472–9483, 2018.</p>
+<p>[10] Yue Yu, Jie Chen, Tian Gao, and Mo Yu. Dag-gnn: Dag structure learning with graph neural networks. arXiv preprint arXiv:1904.10098, 2019.</p>
+<p>[11] Shengyu Zhu and Zhitang Chen. Causal discovery with reinforcement learning. arXiv preprint arXiv:1906.04477, 2019.</p>
+<p>[12] Cai, Hengrui, Rui Song, and Wenbin Lu. “ANOCE: Analysis of Causal Effects with Multiple Mediators via Constrained Structural Learning.” International Conference on Learning Representations. 2020.</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/11_%E5%9B%A0%E6%9E%9C%E4%B8%AD%E4%BB%8B%E5%88%86%E6%9E%90.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(11);</script>
+</body>
+</html>

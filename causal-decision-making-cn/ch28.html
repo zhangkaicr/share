@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>28 单阶段 · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 28 章 · 因果策略学习（CPL）· 范式 1：单阶段</div>
+<article class="content">
+<h1 id="单阶段">单阶段</h1>
+<h2 id="问题设定">问题设定</h2>
+<p>假设有一个包含 <span class="math inline">\(N\)</span> 个个体观测的数据集。对每位个体 <span class="math inline">\(i\)</span>，有 <span class="math inline">\(\{\boldsymbol{S}_{i},A_{i},R_{i}\}\)</span>，<span class="math inline">\(i=1,\cdots,N\)</span>。<span class="math inline">\(\boldsymbol{S}_{i}\)</span> 包含特征信息，<span class="math inline">\(A_{i}\)</span> 为所采取的动作，<span class="math inline">\(R_{i}\)</span> 为观测到的奖励。</p>
+<h2 id="真实数据">真实数据</h2>
+<p><strong>1. Fetch_hillstrom</strong></p>
+<p>Fetch_hillstrom 是来自 scikit-uplift 包的一个单决策点数据集。该研究旨在评估电子邮件营销活动（<span class="math inline">\(A\)</span>）的效果，主要关注结局是邮件活动后两周内客户的消费金额。仅保留有购买行为（spend&gt;0）的个体，本章所用数据集包含 578 位客户（<span class="math inline">\(N=578\)</span>）。每位客户有 9 个特征：</p>
+<ul>
+<li><p><strong>recency</strong>：距上次购买的月数；</p></li>
+<li><p><strong>history</strong>：过去一年累计消费金额（美元）；</p></li>
+<li><p><strong>mens</strong>：二值变量，过去一年购买过男士商品则为 1；</p></li>
+<li><p><strong>womens</strong>：二值变量，过去一年购买过女士商品则为 1；</p></li>
+<li><p><strong>newbie</strong>：二值变量，过去一年为新客户则为 1；</p></li>
+<li><p><strong>zip_code_Surburban</strong>：二值变量，邮编属于郊区则为 1；</p></li>
+<li><p><strong>zip_code_Urban</strong>：二值变量，邮编属于城区则为 1；</p></li>
+<li><p><strong>channel_Phone</strong>：二值变量，过去一年通过电话渠道购买则为 1；</p></li>
+<li><p><strong>channel_Web</strong>：二值变量，过去一年通过网络渠道购买则为 1。</p></li>
+</ul>
+<p>注意：若 <strong>zip_code_Surburban</strong> =0 且 <strong>zip_code_Urban</strong>=0，则邮编归为乡村；若 <strong>channel_Phone</strong>=0 且 <strong>channel_Web</strong>=0，则该客户过去一年通过多渠道购买。</p>
+<p>可设定的动作空间有两种类型：</p>
+<ul>
+<li><p><strong>二值处理</strong>：考虑二值动作空间，每位客户或收到电子邮件营销（<span class="math inline">\(A=1\)</span>），或未收到邮件（<span class="math inline">\(A=0\)</span>）。</p></li>
+<li><p><strong>多值处理</strong>：考虑多项动作空间，每位客户或未收到邮件（<span class="math inline">\(A=0\)</span>），或收到以女士商品为主题的邮件（<span class="math inline">\(A=1\)</span>），或收到以男士商品为主题的邮件（<span class="math inline">\(A=2\)</span>）</p></li>
+</ul>
+<p>邮件活动两周后记录每位客户的总消费额（<span class="math inline">\(R\)</span>）。</p>
+<p>观测数据独立同分布：<span class="math inline">\(\{\text{recency}_i, \text{history}_i, \text{mens}_i, \text{womens}_i, \text{newbie}_i, \text{zip_code_Surburban}_i, \text{zip_code_Urban}_i, \text{channel_Phone}_i,\text{channel_Web}_i ,A_i, R_i\}\)</span>，<span class="math inline">\(i=1,…,N\)</span>，</p>
+<p>其中 <span class="math inline">\(R\)</span> 越大越好。</p>
+<ul>
+<li><p><strong>如何获取数据？</strong></p>
+<ol type="1">
+<li><p>from causaldm._util_causaldm import *</p></li>
+<li><p>若为二值处理，S,A,R = get_data(target_col = 'spend', binary_trt = True)；否则，S,A,R = get_data(target_col = 'spend', binary_trt = False)</p></li>
+</ol></li>
+</ul>
+<p>关于原始数据集的更多细节见 [<a href="https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html](https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html)。">https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html](https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html)。</a></p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/28_%E5%8D%95%E9%98%B6%E6%AE%B5%E7%AD%96%E7%95%A5%E5%AD%A6%E4%B9%A0.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(28);</script>
+</body>
+</html>

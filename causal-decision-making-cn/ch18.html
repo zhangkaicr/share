@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>18 **4. R-learner** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 18 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="4-r-learner"><strong>4. R-learner</strong></h1>
+<p>经典 R-learner 的思想源自 Robinson 1988 [3]，并由 Nie 与 Wager 于 2020 年加以形式化 [2]。其主要思路从部分线性模型设定出发，假设：</p>
+<p><span class="math display">\[
+\begin{aligned}
+R&amp;=A\tau(S)+g_0(S)+U,\\
+A&amp;=m_0(S)+V,
+\end{aligned}
+\]</span></p>
+<p>其中 <span class="math inline">\(U\)</span> 与 <span class="math inline">\(V\)</span> 满足 <span class="math inline">\(\mathbb{E}[U|D,X]=0\)</span>、<span class="math inline">\(\mathbb{E}[V|X]=0\)</span>。</p>
+<p>经过若干代数变换，容易得到</p>
+<p><span class="math display">\[
+R-\mathbb{E}[R|S]=\tau(S)\cdot(A-\mathbb{E}[A|S])+\epsilon.
+\]</span></p>
+<p>记 <span class="math inline">\(m_0(X)=\mathbb{E}[A|S]\)</span>，<span class="math inline">\(l_0(X)=\mathbb{E}[R|S]\)</span>。估计 <span class="math inline">\(\tau(X)\)</span> 的自然方法如下，这也是 R-learner 的核心思想：</p>
+<p><strong>步骤 1</strong>：将 <span class="math inline">\(R\)</span> 对 <span class="math inline">\(S\)</span> 回归得到模型 <span class="math inline">\(\hat{\eta}(S)=\hat{\mathbb{E}}[R|S]\)</span>；将 <span class="math inline">\(A\)</span> 对 <span class="math inline">\(S\)</span> 回归得到模型 <span class="math inline">\(\hat{m}(S)=\hat{\mathbb{E}}[A|S]\)</span>。</p>
+<p><strong>步骤 2</strong>：将结果残差 <span class="math inline">\(R-\hat{l}(S)\)</span> 对倾向得分残差 <span class="math inline">\(A-\hat{m}(S)\)</span> 回归。</p>
+<p>即，</p>
+<p><span class="math display">\[
+\hat{\tau}(S)=\arg\min_{\tau}\left\{\mathbb{E}_n\left[\left(\{R_i-\hat{\eta}(S_i)\}-\{A_i-\hat{m}(S_i)\}\cdot\tau(S_i)\right)^2\right]\right\}
+\]</span></p>
+<p>最简单的做法是将 <span class="math inline">\(\hat{\tau}(S)\)</span> 限定在线性函数类中。此时 <span class="math inline">\(\tau(S)=S\beta\)</span>，问题转化为通过求解以下线性回归估计 <span class="math inline">\(\beta\)</span>：</p>
+<p><span class="math display">\[
+\hat{\beta}=\arg\min_{\beta}\left\{\mathbb{E}_n\left[\left(\{R_i-\hat{\eta}(S_i)\}-\{A_i-\hat{m}(S_i)\} S_i\cdot \beta\right)^2\right]\right\}.
+\]</span></p>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LogisticRegression 
+
+from causaldm.learners.CEL.Single_Stage import _env_getdata_CEL
+from causaldm.learners.CEL.Single_Stage.Rlearner import Rlearner
+import warnings
+warnings.filterwarnings(&#39;ignore&#39;)</code></pre>
+<h1 id="movielens-数据">MovieLens 数据</h1>
+<pre class="python"><code># Get the MovieLens data
+MovieLens_CEL = _env_getdata_CEL.get_movielens_CEL()
+MovieLens_CEL.pop(MovieLens_CEL.columns[0])
+MovieLens_CEL = MovieLens_CEL[MovieLens_CEL.columns.drop([&#39;Comedy&#39;,&#39;Action&#39;, &#39;Thriller&#39;])]
+MovieLens_CEL</code></pre>
+<pre class="python"><code>n = len(MovieLens_CEL)</code></pre>
+<pre class="python"><code>userinfo_index = np.array([3,6,7,8,9,10,11])
+MovieLens_CEL.columns[userinfo_index]</code></pre>
+<pre class="python"><code># R-learner for HTE estimation
+np.random.seed(1)
+outcome = &#39;rating&#39;
+treatment = &#39;Drama&#39;
+controls = [&#39;age&#39;, &#39;gender_M&#39;, &#39;occupation_academic/educator&#39;,
+       &#39;occupation_college/grad student&#39;, &#39;occupation_executive/managerial&#39;,
+       &#39;occupation_other&#39;, &#39;occupation_technician/engineer&#39;]
+n_folds = 5
+y_model = GradientBoostingRegressor(max_depth=2)
+ps_model = LogisticRegression()
+Rlearner_model = GradientBoostingRegressor(max_depth=2)
+
+HTE_R_learner = Rlearner(MovieLens_CEL, outcome, treatment, controls, n_folds, y_model, ps_model, Rlearner_model)
+HTE_R_learner = HTE_R_learner.to_numpy()</code></pre>
+<p>我们聚焦随机抽取的三位用户的估计 HTE：</p>
+<pre class="python"><code>print(&quot;R-learner:  &quot;,HTE_R_learner[np.array([0,1000,5000])])</code></pre>
+<pre class="python"><code>ATE_R_learner = np.sum(HTE_R_learner)/n
+print(&quot;Choosing Drama instead of Sci-Fi is expected to improve the rating of all users by&quot;,round(ATE_R_learner,4), &quot;out of 5 points.&quot;)</code></pre>
+<p><strong>结论：</strong> 选择剧情片而非科幻片，预计能使全体用户的评分在 5 分制下提高 0.0755 分。</p>
+<h1 id="参考文献">参考文献</h1>
+<ol start="2" type="1">
+<li><p>Xinkun Nie and Stefan Wager. Quasi-oracle estimation of heterogeneous treatment effects. Biometrika, 108(2):299–319, 2021.</p></li>
+<li><p>Peter M Robinson. Root-n-consistent semiparametric regression. Econometrica: Journal of the Econometric Society, pages 931–954, 1988.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/18_4._R-learner.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(18);</script>
+</body>
+</html>

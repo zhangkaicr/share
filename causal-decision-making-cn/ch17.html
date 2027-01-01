@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>17 **3. X-learner** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 17 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="3-x-learner"><strong>3. X-learner</strong></h1>
+<p>接下来介绍 X-learner。作为 S-learner 与 T-learner 的结合，X-learner 可以利用对照（处理）组的信息为处理（对照）组推导更好的估计量，且可证明效率高于上述两者。</p>
+<p>X-learner 算法可概括为以下步骤：</p>
+<p><strong>步骤 1：</strong> 用任意回归算法或监督式机器学习方法分别估计 <span class="math inline">\(\mu_0(s)\)</span> 与 <span class="math inline">\(\mu_1(s)\)</span>（同 T-learner）；</p>
+<p><strong>步骤 2：</strong> 获得各个体的填补处理效应（imputed treatment effects）</p>
+<p><span class="math display">\[
+\tilde{\Delta}_i^1:=R_i^1-\hat\mu_0(S_i^1), \quad \tilde{\Delta}_i^0:=\hat\mu_1(S_i^0)-R_i^0.
+\]</span></p>
+<p><strong>步骤 3：</strong> 对填补处理效应进行拟合，得到 <span class="math inline">\(\hat\tau_1(s):=\mathbb{E}[\tilde{\Delta}_i^1|S=s]\)</span> 与 <span class="math inline">\(\hat\tau_0(s):=\mathbb{E}[\tilde{\Delta}_i^0|S=s]\)</span>；</p>
+<p><strong>步骤 4：</strong> 最终 HTE 估计量为</p>
+<p><span class="math display">\[
+\hat{\tau}_{\text{X-learner}}(s)=g(s)\hat\tau_0(s)+(1-g(s))\hat\tau_1(s),
+\]</span></p>
+<p>其中 <span class="math inline">\(g(s)\)</span> 为取值于 <span class="math inline">\([0,1]\)</span> 的权重函数，一种可行做法是用倾向得分模型作为 <span class="math inline">\(g(s)\)</span> 的估计。</p>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from causaldm.learners.CEL.Single_Stage import _env_getdata_CEL</code></pre>
+<h1 id="movielens-数据">MovieLens 数据</h1>
+<pre class="python"><code># Get the MovieLens data
+MovieLens_CEL = _env_getdata_CEL.get_movielens_CEL()
+MovieLens_CEL.pop(MovieLens_CEL.columns[0])
+MovieLens_CEL = MovieLens_CEL[MovieLens_CEL.columns.drop([&#39;Comedy&#39;,&#39;Action&#39;, &#39;Thriller&#39;])]
+MovieLens_CEL</code></pre>
+<pre class="python"><code>n = len(MovieLens_CEL)
+userinfo_index = np.array([3,6,7,8,9,10,11])
+SandA = MovieLens_CEL.iloc[:, np.array([3,4,6,7,8,9,10,11])]</code></pre>
+<pre class="python"><code># Step 1: Fit two models under treatment and control separately, same as T-learner
+
+import numpy as np
+mu0 = GradientBoostingRegressor(max_depth=3)
+mu1 = GradientBoostingRegressor(max_depth=3)
+
+S_T0 = MovieLens_CEL.iloc[np.where(MovieLens_CEL[&#39;Drama&#39;]==0)[0],userinfo_index]
+S_T1 = MovieLens_CEL.iloc[np.where(MovieLens_CEL[&#39;Drama&#39;]==1)[0],userinfo_index]
+R_T0 = MovieLens_CEL.iloc[np.where(MovieLens_CEL[&#39;Drama&#39;]==0)[0],2] 
+R_T1 = MovieLens_CEL.iloc[np.where(MovieLens_CEL[&#39;Drama&#39;]==1)[0],2] 
+
+mu0.fit(S_T0, R_T0)
+mu1.fit(S_T1, R_T1)</code></pre>
+<pre class="python"><code># Step 2: impute the potential outcomes that are unobserved in original data
+
+n_T0 = len(R_T0)
+n_T1 = len(R_T1)
+
+Delta0 = mu1.predict(S_T0) - R_T0
+Delta1 = R_T1 - mu0.predict(S_T1)</code></pre>
+<pre class="python"><code># Step 3: Fit tau_1(s) and tau_0(s)
+
+tau0 = GradientBoostingRegressor(max_depth=2)
+tau1 = GradientBoostingRegressor(max_depth=2)
+
+tau0.fit(S_T0, Delta0)
+tau1.fit(S_T1, Delta1)</code></pre>
+<pre class="python"><code># Step 4: fit the propensity score model $\hat{g}(s)$ and obtain the final HTE estimator by taking weighted average of tau0 and tau1
+from sklearn.linear_model import LogisticRegression 
+
+from sklearn.ensemble import GradientBoostingRegressor
+g = LogisticRegression()
+g.fit(MovieLens_CEL.iloc[:,userinfo_index],MovieLens_CEL[&#39;Drama&#39;])
+
+HTE_X_learner = g.predict_proba(MovieLens_CEL.iloc[:,userinfo_index])[:,0]*tau0.predict(MovieLens_CEL.iloc[:,userinfo_index]) + g.predict_proba(MovieLens_CEL.iloc[:,userinfo_index])[:,1]*tau1.predict(MovieLens_CEL.iloc[:,userinfo_index])</code></pre>
+<p>我们聚焦随机抽取的三位用户的估计 HTE：</p>
+<pre class="python"><code>print(&quot;X-learner:  &quot;,HTE_X_learner[np.array([0,1000,5000])])</code></pre>
+<pre class="python"><code>ATE_X_learner = np.sum(HTE_X_learner)/n
+print(&quot;Choosing Drama instead of Sci-Fi is expected to improve the rating of all users by&quot;,round(ATE_X_learner,4), &quot;out of 5 points.&quot;)</code></pre>
+<p><strong>结论：</strong> 与 S-learner 和 T-learner 的估计结果一致，人们更倾向于给剧情片打高于科幻片的评分。</p>
+<p><strong>注</strong>：关于元学习器的更多细节，请参阅 [1] 中对相关方法的详细介绍。</p>
+<h1 id="参考文献">参考文献</h1>
+<ol type="1">
+<li>Kunzel, S. R., Sekhon, J. S., Bickel, P. J., and Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. Proceedings of the national academy of sciences 116, 4156–4165.</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/17_3._X-learner.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(17);</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>22 **8. Dragon Net** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 22 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="8-dragon-net"><strong>8. Dragon Net</strong></h1>
+<p>前几节回顾了大量利用机器学习或深度学习方法估计 ATE 与 HTE 的工作。为保证处理效应估计量的相合性与渐近收敛速率，底层模型往往需要满足一定的收敛速率。例如在双重机器学习（double machine learning, DML）[9] 中，当倾向得分与结果回归模型均满足收敛速率 <span class="math inline">\(o(n^{-1/4})\)</span> 时，处理效应估计量渐近正态。现有大多数工作可归纳为两阶段估计结构：第一阶段拟合倾向得分与期望结果模型；第二阶段将估计模型代入，构造我们关心的最终估计量，如 ATE、HTE、ATT（处理组平均处理效应）等。</p>
+<p>尽管两个阶段中基于机器学习的方法选择灵活多样，但对于「何种模型能使第二阶段的处理效应估计达到最佳表现」，似乎尚无针对性准则。因此，Dragonnet [8] 试图回答这一问题：如何调整第一阶段所用神经网络的设计与训练，以提升处理效应估计的质量？</p>
+<p>作者从两个角度解决该问题：</p>
+<ol type="1">
+<li><p>基于倾向得分对因果估计的充分性，设计了一种新颖的神经网络结构 Dragonnet，以舍弃观测数据中的无关信息，从而提升处理效应估计质量；</p></li>
+<li><p>从非参数理论出发，采用目标最小损失估计（targeted minimum loss estimation, TMLE）流程，改善最终估计量的有限样本稳定性。</p></li>
+</ol>
+<p>本节余下部分将详细介绍上述两项创新，并用真实数据示例演示估计流程。</p>
+<h2 id="第一部分dragonnet">第一部分：Dragonnet</h2>
+<p>定义条件结果 <span class="math inline">\(Q(a,s)=E[R|a,s]\)</span> 与倾向得分 <span class="math inline">\(g(s)=P(A=1|S=s)\)</span>。我们的目标是估计处理 <span class="math inline">\(A=1\)</span> 相对于 <span class="math inline">\(A=0\)</span> 的效应，即</p>
+<p><span class="math display">\[
+\text{HTE}_{\text{Dragonnet}}(s)=E[R(1)|S=s]-E[R(0)|S=s],
+\]</span></p>
+<p>以及平均处理效应</p>
+<p><span class="math display">\[
+\text{ATE}_{\text{Dragonnet}}=E\Big[E[R(1)|S]-E[R(0)|S]\Big].
+\]</span></p>
+<p>在一定可识别性假设下，HTE 可估计为</p>
+<p><span class="math display">\[
+\widehat{\text{HTE}}_{\text{Dragonnet}}(s)=\hat{E}[R|A=1,S=s]-\hat{E}[R|A=0,S=s]=\hat{Q}(1,s)-\hat{Q}(1,s).
+\]</span></p>
+<p>根据倾向得分的充分性（[8] 中定理 2.1），<span class="math inline">\(S\)</span> 中一切对估计 ATE 有用的信息都包含在 <span class="math inline">\(g(S)\)</span> 中。换言之，我们应当仅通过 <span class="math inline">\(g(S)\)</span> 中的信息训练 <span class="math inline">\(\hat{Q}(a,s)\)</span>，而非利用整个 <span class="math inline">\(S\)</span>。为此，作者提出一种新颖的三头（three-headed）网络结构，如下图 1 所示。</p>
+<pre class="python"><code>from IPython import display
+display.Image(&quot;CEL-SingleStage-Dragonnet.png&quot;, width=500)
+# import os
+# os.chdir(&#39;/Users/alinaxu/Documents/CDM/CausalDM&#39;)
+# display.Image(&quot;./images/CEL-SingleStage-Dragonnet.png&quot;, width=500)</code></pre>
+<p>先通过若干层神经网络训练倾向得分模型，即可在层 <span class="math inline">\(Z\)</span> 中捕获 <span class="math inline">\(g(S)\)</span> 的丰富信息。Dragonnet 的核心思想是直接在 <span class="math inline">\(Z\)</span> 的信息基础上拟合 <span class="math inline">\(\hat{Q}(1,s)\)</span> 与 <span class="math inline">\(\hat{Q}(0,s)\)</span> 的结果回归模型。</p>
+<p>Dragonnet 的目标函数为</p>
+<p><span class="math display">\[
+\hat{\theta}=\arg\min_{\theta} \frac{1}{n}\sum_{i}\Big[(Q^{\text{nn}}(a_i,s_i;\theta)-R_i)^2+\alpha \text{CrossEntropy}(g^{\text{nn}}(s_i,\theta),a_i)\Big],
+\]</span></p>
+<p>其中 <span class="math inline">\(\theta\)</span> 为全部参数的集合，<span class="math inline">\(\alpha\)</span> 为加权超参数。</p>
+<h2 id="第二部分目标正则化">第二部分：目标正则化</h2>
+<p>在目标正则化中，作者修改目标函数以获得更好的有限样本表现。具体而言，定义</p>
+<p><span class="math display">\[
+\begin{aligned}
+&amp; \tilde{Q}(a_i,s_i;\theta,\epsilon) = {Q}^{\text{nn}}(a_i,s_i;\theta)+\epsilon, \bigg[\frac{a_i}{g^{\text{nn}}(s_i;\theta)}-\frac{1-a_i}{1-g^{\text{nn}}(s_i;\theta)}\bigg]\\
+&amp; \gamma(R_i,a_i,s_i;\theta,\epsilon) = (R_i-\tilde{Q}(a_i,s_i;\theta,\epsilon))^2,
+\end{aligned}
+\]</span></p>
+<p>然后通过最小化如下含额外参数 <span class="math inline">\(\epsilon\)</span> 的新目标函数来训练模型：</p>
+<p><span class="math display">\[
+\hat{\theta},\hat{\epsilon} = \arg\min_{\theta,\epsilon} \Big[\hat{R}(\theta,S)+\beta\frac{1}{n}\sum_{i} \gamma(R_i,a_i,s_i;\theta,\epsilon)\Big],
+\]</span></p>
+<p>其中 <span class="math inline">\(\beta\)</span> 为另一个加权超参数。</p>
+<p>经目标正则化后，最终的处理效应估计量为</p>
+<p><span class="math display">\[
+\widehat{\text{HTE}}_{\text{Dragonnet}}(s)=\tilde{Q}(1,s;\hat\theta,\hat\epsilon)-\tilde{Q}(0,s;\hat\theta,\hat\epsilon),
+\]</span></p>
+<p>其中 <span class="math inline">\((\hat\theta,\hat\epsilon)\)</span> 为上述优化所得解。</p>
+<p><strong>注</strong>：Dragonnet 的模拟代码见 <a href="https://github.com/claudiashi57/dragonnet">https://github.com/claudiashi57/dragonnet</a> 。为检验其表现，我们在 MovieLens 数据上应用该方法作初步演示。</p>
+<pre class="python"><code># The code is available at https://github.com/claudiashi57/dragonnet
+# import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from causaldm.learners.CEL.Single_Stage import _env_getdata_CEL
+from causaldm.learners.CEL.Single_Stage.Dragonnet import *
+import warnings
+warnings.filterwarnings(&#39;ignore&#39;)</code></pre>
+<h1 id="movielens-数据">MovieLens 数据</h1>
+<pre class="python"><code># Get data
+#MovieLens_CEL = pd.read_csv(&quot;./causaldm/data/MovieLens_CEL.csv&quot;)
+MovieLens_CEL = _env_getdata_CEL.get_movielens_CEL()
+MovieLens_CEL.pop(MovieLens_CEL.columns[0])
+MovieLens_CEL = MovieLens_CEL[MovieLens_CEL.columns.drop([&#39;Comedy&#39;,&#39;Action&#39;, &#39;Thriller&#39;])]
+MovieLens_CEL</code></pre>
+<pre class="python"><code>n = len(MovieLens_CEL)
+userinfo_index = np.array([3,6,7,8,9,10,11])
+S = MovieLens_CEL.iloc[:, userinfo_index]
+#SandA = MovieLens_CEL.iloc[:, np.array([3,4,5,6,7,8,9,10])]</code></pre>
+<pre class="python"><code>test_outputs, train_output = train_and_predict_dragons(MovieLens_CEL[&#39;Drama&#39;].to_numpy().reshape(-1,1),MovieLens_CEL[&#39;rating&#39;].to_numpy().reshape(-1,1), S.to_numpy(),
+                                                       targeted_regularization=True,
+                                                       output_dir=&#39;/Users/alinaxu/Downloads/dragonnet-master/result&#39;,
+                                                       knob_loss=dragonnet_loss_binarycross, ratio=1., dragon=&#39;dragonnet&#39;,
+                                                       val_split=0.2, batch_size=64)</code></pre>
+<pre class="python"><code># the output keys
+train_output[0].keys()</code></pre>
+<pre class="python"><code>HTE_Dragonnet = train_output[0][&#39;q_t1&#39;] - train_output[0][&#39;q_t0&#39;]</code></pre>
+<p>我们聚焦随机抽取的三位用户的估计 HTE：</p>
+<pre class="python"><code>print(&quot;Dragonnet:  &quot;,HTE_Dragonnet[0][np.array([0,1000,5000])])</code></pre>
+<pre class="python"><code># Calculate the Aaverage Treatment Effect by Dragonnet
+ATE_Dragonnet = np.sum(HTE_Dragonnet)/n
+print(&quot;Choosing Drama instead of Sci-Fi is expected to improve the rating of all users by&quot;,round(ATE_Dragonnet,4), &quot;out of 5 points.&quot;)</code></pre>
+<p><strong>结论：</strong> 选择剧情片而非科幻片，预计能使全体用户的评分在 5 分制下提高 0.3526 分。</p>
+<h1 id="参考文献">参考文献</h1>
+<ol start="8" type="1">
+<li><p>Claudia Shi, David M. Blei, and Victor Veitch. Adapting Neural Networks for the Estimation of Treatment Effects. 33rd Conference on Neural Information Processing Systems (NeurIPS 2019).</p></li>
+<li><p>Chernozhukov, V., D. Chetverikov, M. Demirer, E. Duflo, C. Hansen, W. Newey, and J. Robins (2018). Double/debiased machine learning for treatment and structural parameters.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/22_8._Dragon_Net.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(22);</script>
+</body>
+</html>

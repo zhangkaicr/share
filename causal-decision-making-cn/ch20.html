@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20 **6. Lp-R-learner** · Causal Decision Making 中文译本</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">Causal Decision Making · 目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>Causal Decision Making · 中文译本</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 第 20 章 · 因果效应学习（CEL）</div>
+<article class="content">
+<h1 id="6-lp-r-learner"><strong>6. Lp-R-learner</strong></h1>
+<p>作为 R-learner 的扩展，Lp-R-learner 将残差回归思想与局部多项式自适应相结合，并利用交叉拟合（cross fitting）进一步放宽获得 oracle 收敛速度所需的条件。限于篇幅，这里仅介绍其主要算法；关于理论与真实数据表现的更多细节，参见 Kennedy [4] 的论文。</p>
+<p>设 <span class="math inline">\((I_{1a}^n, I_{1b}^n,I_{2}^n)\)</span> 表示 <span class="math inline">\(Z_i = (S_i, A_i, R_i)\)</span> 的三个独立样本，每个含 <span class="math inline">\(n\)</span> 个观测。设 <span class="math inline">\(b:\mathbb{R}^d\rightarrow \mathbb{R}^p\)</span> 为基函数向量，包含每个协变量直至 <span class="math inline">\(\gamma\)</span> 阶的所有幂次以及次数不超过 <span class="math inline">\(\gamma\)</span> 的所有交互项。设 <span class="math inline">\(K_{hs}(S)=\frac{1}{h^d}K\left(\frac{S-s}{h}\right)\)</span>，其中 <span class="math inline">\(k:\mathbb{R}^d\rightarrow \mathbb{R}\)</span> 为支撑在 <span class="math inline">\([-1,1]^d\)</span> 上的有界核函数，<span class="math inline">\(h\)</span> 为带宽参数。</p>
+<p><strong>步骤 1</strong>：训练扰动参数：</p>
+<p>(a) 用 <span class="math inline">\(I_{1a}^n\)</span> 构造倾向得分 <span class="math inline">\(\pi\)</span> 的估计 <span class="math inline">\(\hat{\pi}_a\)</span>；</p>
+<p>(b) 用 <span class="math inline">\(I_{1b}^n\)</span> 构造回归函数 <span class="math inline">\(\eta=\pi\mu_1+(1-\pi)\mu_0\)</span> 的估计 <span class="math inline">\(\hat{\eta}\)</span>，以及倾向得分 <span class="math inline">\(\pi\)</span> 的估计 <span class="math inline">\(\hat{\pi}_b\)</span>。</p>
+<p><strong>步骤 2</strong>：局部化双重残差回归：</p>
+<p>在测试样本 <span class="math inline">\(I_2^n\)</span> 上，将结果残差 <span class="math inline">\((R-\hat{\eta})\)</span> 对经处理残差 <span class="math inline">\(A-\hat{\pi}_b\)</span> 缩放的基函数项 <span class="math inline">\(b\)</span> 做核加权最小二乘回归，权重取 <span class="math inline">\(\Big(\frac{A-\hat{\pi}_a}{A-\hat{\pi}_b}\Big)\cdot K_{hs}\)</span>。定义其拟合值为 <span class="math inline">\(\hat{\tau}_r(s)\)</span>，于是 <span class="math inline">\(\hat{\tau}_r(s)=b(0)^T\hat{\theta}\)</span>，其中</p>
+<p><span class="math display">\[
+\hat{\theta}=\arg\min_{\theta\in\mathbb{R}^p}\mathbb{P}_n\left(K_{hs}(S)\Big\{ \frac{A-\hat{\pi}_a(S)}{A-\hat{\pi}_b(S)}\Big\} \left[  \big\{R-\hat{\eta}(S)\big\}-\theta^Tb(S-s_0)\big\{A-\hat{\pi}_b(S)\big\} \right] \right).
+\]</span></p>
+<p><strong>步骤 3</strong>：交叉拟合（可选）：</p>
+<p>将步骤 1–2 重复两次：先用 <span class="math inline">\((I^n_{1b} , I_2^n)\)</span> 训练扰动参数并以 <span class="math inline">\(I_{1a}^n\)</span> 为测试样本；再用 <span class="math inline">\((I^n_{1a} , I_2^n)\)</span> 训练并以 <span class="math inline">\(I_{1b}^n\)</span> 为测试样本。取所得三个 <span class="math inline">\(\tau\)</span> 估计量的平均作为最终估计 <span class="math inline">\(\hat{\tau}_r\)</span>。</p>
+<p>在理论部分，Kennedy 证明了与传统 DR 学习器相比，Lp-R-learner 能在更温和的条件下达到 oracle 收敛速度。</p>
+<pre class="python"><code># import related packages
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt;
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LogisticRegression 
+from causaldm.learners.CEL.Single_Stage import _env_getdata_CEL
+from causaldm.learners.CEL.Single_Stage.LpRlearner import LpRlearner
+import warnings
+warnings.filterwarnings(&#39;ignore&#39;)</code></pre>
+<h1 id="movielens-数据">MovieLens 数据</h1>
+<pre class="python"><code># Get the MovieLens data
+
+MovieLens_CEL = _env_getdata_CEL.get_movielens_CEL()
+MovieLens_CEL.pop(MovieLens_CEL.columns[0])
+MovieLens_CEL = MovieLens_CEL[MovieLens_CEL.columns.drop([&#39;Comedy&#39;,&#39;Action&#39;, &#39;Thriller&#39;])]
+MovieLens_CEL</code></pre>
+<pre class="python"><code>n = len(MovieLens_CEL)</code></pre>
+<pre class="python"><code>import random
+np.random.seed(1)
+
+outcome = &#39;rating&#39;
+treatment = &#39;Drama&#39;
+controls = [&#39;age&#39;, &#39;gender_M&#39;, &#39;occupation_academic/educator&#39;,
+       &#39;occupation_college/grad student&#39;, &#39;occupation_executive/managerial&#39;,
+       &#39;occupation_other&#39;, &#39;occupation_technician/engineer&#39;]
+n_folds = 5
+y_model = GradientBoostingRegressor(max_depth=3)
+ps_model_a = LogisticRegression()
+ps_model_b = LogisticRegression()
+s = 1
+LpRlearner_model = LinearRegression()
+
+sample_index = random.sample(np.arange(len(MovieLens_CEL)).tolist(),1000)
+MovieLens_CEL = MovieLens_CEL.iloc[sample_index,:]
+
+HTE_Lp_R_learner = LpRlearner(MovieLens_CEL, outcome, treatment, controls, y_model, ps_model_a, ps_model_b, s, LpRlearner_model, degree = 1)</code></pre>
+<p>我们聚焦随机抽取的三位用户的估计 HTE：</p>
+<pre class="python"><code>print(&quot;Lp-R-learner:  &quot;,HTE_Lp_R_learner[np.array([0,300,900])])</code></pre>
+<pre class="python"><code>ATE_Lp_R_learner = np.sum(HTE_Lp_R_learner)/1000
+print(&quot;Choosing Drama instead of Sci-Fi is expected to improve the rating of all users by&quot;,round(ATE_Lp_R_learner,4), &quot;out of 5 points.&quot;)</code></pre>
+<p><strong>结论：</strong> 选择剧情片而非科幻片，预计能使全体用户的评分在 5 分制下提高 0.3796 分。</p>
+<h1 id="参考文献">参考文献</h1>
+<ol start="2" type="1">
+<li><p>Xinkun Nie and Stefan Wager. Quasi-oracle estimation of heterogeneous treatment effects. Biometrika, 108(2):299–319, 2021.</p></li>
+<li><p>Peter M Robinson. Root-n-consistent semiparametric regression. Econometrica: Journal of the Econometric Society, pages 931–954, 1988.</p></li>
+<li><p>Edward H Kennedy. Optimal doubly robust estimation of heterogeneous causal effects. arXiv preprint arXiv:2004.14497, 2020</p></li>
+<li><p>M. J. van der Laan. Statistical inference for variable importance. The International Journal of Biostatistics, 2(1), 2006.</p></li>
+<li><p>S. Lee, R. Okui, and Y.-J. Whang. Doubly robust uniform confidence band for the conditional average treatment effect function. Journal of Applied Econometrics, 32(7):1207–1225, 2017.</p></li>
+<li><p>D. J. Foster and V. Syrgkanis. Orthogonal statistical learning. arXiv preprint arXiv:1901.09036, 2019.</p></li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">译自 <a href="https://causaldm.github.io/Causal-Decision-Making/Intro.html#" target="_blank" rel="noopener">Causal Decision Making</a> 官方在线教材（84 章全译） · <a href="src/20_6._Lp-R-learner.md">下载本章 Markdown 源文</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(20);</script>
+</body>
+</html>
