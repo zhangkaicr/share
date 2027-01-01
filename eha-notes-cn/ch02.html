@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 第 2 章 单样本数据：非参数估计 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 基础与数据 · 第 2 章 单样本数据：非参数估计</div>
+<article class="content">
+<h1 id="第-2-章-单样本数据非参数估计">第 2 章 单样本数据：非参数估计</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="21-连续时间模型的四种刻画">2.1 连续时间模型的四种刻画</h2>
+<p>传统统计用密度 <span class="math inline">\(f\)</span> 与分布函数 <span class="math inline">\(F\)</span> 描述，但对删失/截断数据不友好。生存分析改用 <strong>生存函数</strong> 与 <strong>风险函数</strong>，四者可互相推导，信息等价，选哪个只是便利问题。</p>
+<h3 id="生存函数-st">生存函数 S(t)</h3>
+<p><span class="math display">\[S(t) = P(T \ge t),\quad t&gt;0\]</span></p>
+<h3 id="例-21瑞典生命表构造逻辑值得学">例 2.1：瑞典生命表（构造逻辑值得学）</h3>
+<ul>
+<li>原料：<code>swepop</code>（人口数）+ <code>swedeaths</code>（死亡数），各年龄 <code>risk = deaths / pop</code>；</li>
+<li>从 100000 名新生女婴出发，逐岁递推 <code>alive[i] = alive[i-1] * (1 - risk[i-1])</code>；</li>
+<li><strong><code>pop</code> 列是时期数据，<code>alive</code> 列是"合成队列"</strong>——假设假想队列一生都暴露在 2020 年的死亡风险下。这是时期生命表的核心思想：没有人真能如此经历一生，但它有力概括了当年死亡状况。</li>
+<li>该合成队列的 <code>alive/100000</code> 曲线就是生存函数曲线；可从图中读出中位寿命（2020 年瑞典女性约 86.8 岁）。</li>
+</ul>
+<h3 id="密度与风险">密度与风险</h3>
+<ul>
+<li>密度：<span class="math inline">\(f(t) = -dS(t)/dt\)</span>，短区间内 <span class="math inline">\(P(t_0 \le T &lt; t_0+s) \approx s f(t_0)\)</span>，是<strong>无条件</strong>概率。</li>
+<li>风险（hazard）：单位时间的"瞬时条件概率"</li>
+</ul>
+<p><span class="math display">\[h(t) = \lim_{s\to 0}\frac{P(t \le T &lt; t+s \mid T \ge t)}{s} = \frac{f(t)}{S(t)}\]</span></p>
+<ul>
+<li><strong>密度 vs 风险的本质区别</strong>：前者无条件，后者条件于"活到 t"。连续情形风险可取任意正值；离散情形风险必在 (0,1) 内（它是真概率）。</li>
+<li>累积风险 <span class="math inline">\(H(t) = \int_0^t h(s)ds\)</span>：把瞬时风险逐步累加。它之所以关键，是因为<strong>非参数估计比 h、f 容易得多</strong>。</li>
+</ul>
+<h3 id="例-22-指数分布">例 2.2 指数分布</h3>
+<ul>
+<li>常数风险 <span class="math inline">\(h(t)=\lambda\)</span> ⟹ <span class="math inline">\(H(t)=\lambda t\)</span>，<span class="math inline">\(S(t)=e^{-\lambda t}\)</span>，<span class="math inline">\(f(t)=\lambda e^{-\lambda t}\)</span>。</li>
+<li>常数风险 = <strong>无老化</strong>。对人类死亡率不现实，但它是分析基准，且是<strong>分段常数风险（piecewise constant hazard）</strong> 建模的积木——这正是全书后半部分（大样本登记数据）的技术底座。</li>
+</ul>
+<h2 id="22-离散时间模型">2.2 离散时间模型</h2>
+<p>两个理由必须学离散模型：</p>
+<ol type="1">
+<li>即使真过程连续，<strong>非参数最大似然估计的产物天然对应一个离散模型</strong>；</li>
+<li>实践中数据总被舍入，重舍入会产生大量并列事件（ties），需要真离散模型。</li>
+</ol>
+<ul>
+<li>离散风险：<span class="math inline">\(h_i = P(R = r_i \mid R \ge r_i) = p_i / \sum_{j\ge i} p_j\)</span>；</li>
+<li>递推关系：<span class="math inline">\(p_i = h_i \prod_{j&lt;i}(1-h_j)\)</span>；</li>
+<li>生存函数：<span class="math inline">\(S(t) = \prod_{r_j &lt; t}(1-h_j)\)</span>（乘积形式，KM 估计的理论原型）；</li>
+<li><strong>例 2.3 几何分布</strong> = 离散版指数分布（常数风险 ⟹ 无老化）。</li>
+</ul>
+<h2 id="23-非参数估计的构造">2.3 非参数估计的构造</h2>
+<p>以微型数据集 <span class="math inline">\(4, 2^*, 6, 1, 3^*\)</span>（星号 = 右删失）演示，全部推导只用到两个原料：</p>
+<h3 id="风险集-rt">风险集 R(t)</h3>
+<p><span class="math display">\[R(t) = \{\text{恰在 } t^- \text{ 时仍在观察的所有个体}\}\]</span></p>
+<p><strong>必须用 <span class="math inline">\(t^-\)</span>（前一瞬间）</strong>：恰在 t 时刻发生事件或被删失的个体都要算进风险集——删失者也算"贡献了一瞬"，这正是右删失信息被利用的方式。</p>
+<h3 id="风险原子hazard-atoms">风险原子（hazard atoms）</h3>
+<p>假设无事件时点上的事件概率为 0，则</p>
+<p><span class="math display">\[\hat h(s) = \frac{\#\text{在 } s \text{ 处的事件数}}{|R(s)|}\]</span></p>
+<p>例中 <span class="math inline">\(\hat h(1)=1/5,\ \hat h(4)=1/2,\ \hat h(6)=1/1\)</span>。这些"尖刺"本身太粗糙，直接没用——价值在于作为积木。</p>
+<h3 id="nelsonaalen-估计累积风险">Nelson–Aalen 估计（累积风险）</h3>
+<p><span class="math display">\[\hat H(t) = \sum_{s\le t} \hat h(s)\]</span></p>
+<p>把尖刺累加成阶梯函数——"平滑"的最简形式就是求和。</p>
+<h3 id="kaplanmeier-估计生存函数">Kaplan–Meier 估计（生存函数）</h3>
+<p><span class="math display">\[\hat S(t) = \prod_{s&lt;t}\bigl(1-\hat h(s)\bigr)\]</span></p>
+<p>直观解释：要活过 t，必须挨过 t 之前的<strong>每一次"冲击"</strong>；条件概率连乘即得。离散递推式 <span class="math inline">\(S=\prod(1-h)\)</span> 的直接应用。</p>
+<h2 id="24-在-r-中实现">2.4 在 R 中实现</h2>
+<p>数据仍是 <code>mort</code>（第 1 章的 20 岁男性随访，含左截断）。</p>
+<pre class="r"><code>library(eha)
+head(mort)   # id / enter / exit / event / birthdate / ses</code></pre>
+<h3 id="非参数绘图">非参数绘图</h3>
+<pre class="r"><code>par(mfrow = c(1, 2))
+with(mort, plot(Surv(enter, exit, event), fun = &quot;cumhaz&quot;,
+                main = &quot;Cumulative hazards function&quot;))
+with(mort, plot(Surv(enter, exit, event),
+                main = &quot;Survival function&quot;))</code></pre>
+<ul>
+<li><code>Surv(enter, exit, event)</code>（来自 survival 包）创建生存对象：<strong>三参数形式自动处理左截断 + 右删失</strong>，是所有生存回归的响应格式；</li>
+<li><code>fun = "cumhaz"</code> 画 Nelson–Aalen 曲线；</li>
+<li><code>with()</code> 只是省掉 <code>data =</code> 参数的糖。</li>
+</ul>
+<p>结果解读：20 岁男性在 40 岁前死亡约 25%（19 世纪锯木工业区）。</p>
+<h3 id="参数化拟合">参数化拟合</h3>
+<pre class="r"><code>fit.w &lt;- phreg(Surv(enter, exit, event) ~ 1, data = mort)
+plot(fit.w, fn = &quot;cum&quot;)   # 累积风险
+plot(fit.w, fn = &quot;sur&quot;)   # 生存函数</code></pre>
+<ul>
+<li><code>phreg()</code> 拟合"无协变量的参数比例风险模型"；<strong>默认 Weibull 分布</strong>；</li>
+<li><code>~ 1</code> 即无协变量，仅估计基线——适合先看数据形状再选参数族。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>为什么累积风险比风险函数本身"好估"？Nelson–Aalen 与 Kaplan–Meier 各自用了哪种"求和/连乘"的离散结构？</li>
+<li>风险集为何取 <span class="math inline">\(t^-\)</span> 而不是 t？删失个体对估计贡献了什么？</li>
+<li>合成队列（<code>alive</code> 列）与真实时期人口（<code>pop</code> 列）的区别是什么？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/02_%E5%8D%95%E6%A0%B7%E6%9C%AC%E6%95%B0%E6%8D%AE_%E9%9D%9E%E5%8F%82%E6%95%B0%E4%BC%B0%E8%AE%A1.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(2);</script>
+</body>
+</html>

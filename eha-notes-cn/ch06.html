@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 第 6 章 Cox 回归进阶 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / Cox 回归与扩展 · 第 6 章 Cox 回归进阶</div>
+<article class="content">
+<h1 id="第-6-章-cox-回归进阶">第 6 章 Cox 回归进阶</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<p>本章是全书实操含金量最高的一章之一：时变协变量、共同协变量、并列事件、分层、风险集抽样、残差与模型检查、固定期生存、单侧删失、怪异 Bootstrap。</p>
+<h2 id="61-时变协变量拆行法">6.1 时变协变量（拆行法）</h2>
+<ul>
+<li>R 中 <code>eha</code>/<code>survival</code> 只支持<strong>分段常数型</strong>时变协变量，实现手法就是<strong>拆行记录</strong>（呼应第 1 章 <code>mort</code> 的 SES 变动）。</li>
+<li>例 6.1 婚姻状态：30 岁结婚的个体拆成两条记录——<code>(t0, T, 0, 未婚)</code>（恒为删失）与 <code>(T, t, d, 已婚)</code>。<strong>形式上等价于</strong>"一个个体恰在另一个体进入研究的时点被右删失"。</li>
+<li><strong>警告（对医学研究者尤其重要）</strong>：婚姻状态属<strong>内源性（internal）时变协变量</strong>——状态改变本身依赖健康状况（可能只有健康人才结婚），存在混杂/反向因果风险。使用内源性时变协变量前必须先想清楚混杂与反向因果。这与 TTE 课程中"治疗-混杂反馈"的讨论完全同构。</li>
+</ul>
+<h2 id="62-共同协变量communal--外生">6.2 共同协变量（communal / 外生）</h2>
+<ul>
+<li>定义：在个体之外随日历时间变动、对所有个体同值的协变量（计量文献称外生变量）。无反向因果之虞。</li>
+<li>例 6.2：19 世纪黑麦价格对数趋势偏差作为"经济压力"代理。</li>
+<li>工具 <code>make.communal()</code>：把个体时段按外生变量的变动点（年度）切开，附上对应取值，随后照常 <code>coxreg</code>。结果：食品价格对老年死亡率 HR≈1.38（LR p=0.078），接近显著。</li>
+</ul>
+<h2 id="63-并列事件时间ties">6.3 并列事件时间（ties）</h2>
+<ul>
+<li>理论上连续时间无并列，但测量必然舍入 ⟹ 并列在所难免，过多会导致有偏估计。</li>
+<li><strong>四种处理</strong>（<code>coxreg</code> 的 <code>method</code> 参数）： | 方法 | 说明 | |---|---| | <code>exact</code> | 枚举风险集内所有并列排列，精确但排列数爆炸（例中 <span class="math inline">\(\sim7\times10^{192}\)</span>，不可行） | | <code>efron</code> | Efron 近似，<strong>多数 R 生存包的默认</strong> | | <code>breslow</code> | Breslow 近似，部分统计软件的默认 | | <code>ml</code> | 真离散时间（极大似然），并列严重时的正解 |</li>
+<li>无并列时三种近似结果相同，零成本。</li>
+<li>诊断工具 <code>risksets()</code>：返回各风险集的事件数 <code>n.event</code>、规模 <code>size</code>、风险时点等七组件；<code>table(rs$n.event)</code> 直接看并列分布。还能手工重建 Nelson–Aalen（<code>cumsum(n.event/size)</code>）与生存曲线（<code>exp(-cumsum(...))</code>）。</li>
+<li>例 6.4 四种方法结果几乎无差异——并列不严重时不必纠结。</li>
+</ul>
+<h2 id="64-分层stratification">6.4 分层（stratification）</h2>
+<ul>
+<li>机制：每个层各建一个偏似然，<strong>回归系数跨层共享</strong>，层内各有一条基线风险。</li>
+<li>三大使用场景：① 某因子违反 PH 时沿它分层（退而求其次的不变量）；② 因子水平过多不适合普通因子编码（思路同 frailty）；③ 匹配数据分析（第 11 章）。</li>
+<li>例 6.5 生育间隔：<code>strata(ses)</code> 分层拟合；连续协变量照例居中（<code>age.25</code>、<code>year.1860</code>）。结果：前次间隔越长、母亲年龄越大，二胎生育强度越低；教区间差异显著。</li>
+<li>分层后画 <code>plot(fit)</code> 可直观看到各层累积风险曲线是否交叉（非比例的证据）。</li>
+</ul>
+<h2 id="65-风险集抽样大数据省算力">6.5 风险集抽样（大数据省算力）</h2>
+<ul>
+<li>思想（Langholz &amp; Borgan 1995）：大样本下每个风险集里事件极少、幸存者极多，<strong>随机抽部分幸存者</strong>几乎不损失效率。</li>
+<li><code>coxreg(..., max.survs = 4)</code>：每个风险集只保留 4 个幸存者。例 6.6 显示系数与标准误与全量分析相当。<code>risksets()</code> 同样有 <code>max.survs</code> 参数。</li>
+</ul>
+<h2 id="66-残差">6.6 残差</h2>
+<ul>
+<li>Cox 回归没有线性回归那种"散点-拟合线残差图"，替代构造基于一个数学事实：若 <span class="math inline">\(T\sim S\)</span>，则 <span class="math inline">\(U=S(T)\sim U(0,1)\)</span>，从而 <span class="math inline">\(H(T)\sim \text{Exp}(1)\)</span>。</li>
+<li><strong>Cox–Snell 残差</strong>：<span class="math inline">\(r_{Ci} = \hat H(T_i;\mathbf{x}_i) = \exp(\boldsymbol\beta\mathbf{x}_i)\hat H_0(T_i)\)</span>——模型好时 behave 像来自 Exp(1) 的删失样本。</li>
+<li><strong>Martingale 残差</strong>：利用指数分布无记忆性把删失残差"修补"后定义 <span class="math inline">\(r_{Mi}=\delta_i - r_{Ci}\)</span>，即个体"观察到的 − 期望的"事件数。直接画图（尤其大数据）信息量低，但它是 <code>cox.zph</code> 等 GOF 工具的原料。</li>
+</ul>
+<h2 id="67-模型假设检查">6.7 模型假设检查</h2>
+<h3 id="671-比例风险coxzph-工作流例-69-生育间隔">6.7.1 比例风险：<code>cox.zph</code> 工作流（例 6.9 生育间隔）</h3>
+<ol type="1">
+<li>用 survival 包的 <code>coxph</code> 拟合（<strong>必须用 coxph</strong>，<code>cox.zph</code> 配它）；</li>
+<li><code>cox.zph(fit)</code>：先看 GLOBAL 行，p=0.009 ⟹ 有问题；逐项定位到 <code>ses</code>（可分层）与 <code>age</code>（连续，需先分箱）；</li>
+<li><code>strata(ses)</code> 后重测：<code>age</code> 仍 p=0.005；</li>
+<li><code>cut(fert2$age, 4)</code> 分箱后再测：GLOBAL p=0.201，问题基本解决；高龄组轻微偏离属合理——40 多岁生育力趋零，PH 在该年龄段天然被破坏。</li>
+</ol>
+<p>流程要点：<strong>分层解决因子问题，分箱解决连续变量问题，逐轮重测</strong>。</p>
+<h3 id="672-对数线性martingale-残差图">6.7.2 对数线性：martingale 残差图</h3>
+<ul>
+<li>对无协变量模型（null fit）取 martingale 残差对候选协变量作图 + <code>lowess</code> 平滑；弯曲 ⟹ 需要变换。例中 <span class="math inline">\(x^2\)</span> 后曲线变平（作者自嘲"作弊"——真实场景需自己探索）。</li>
+</ul>
+<h2 id="68-固定研究期生存如-5-年生存率">6.8 固定研究期生存（如 5 年生存率）</h2>
+<ul>
+<li>就是二分类实验（存活/未存活过固定期 + 协变量）。</li>
+<li>有右删失时仍建议 Cox；无删失时 logistic 回归即可，<code>cloglog</code> 联接最接近 PH 模型（差异通常极小）。</li>
+</ul>
+<h2 id="69-单侧删失数据">6.9 单侧删失数据</h2>
+<p>数据 <span class="math inline">\((t_i,\delta_i)\)</span>（只知道是否活过 <span class="math inline">\(t_i\)</span>）下 <span class="math inline">\(S\)</span> 仍可非参数估计，似然 <span class="math inline">\(\prod S(t_i)^{\delta_i}\{1-S(t_i)\}^{1-\delta_i}\)</span>，约束单调性，用 EM 算法求解（Groeneboom &amp; Wellner 1992）。</p>
+<h2 id="610-怪异-bootstrapweird-bootstrap">6.10 怪异 Bootstrap（weird bootstrap）</h2>
+<ul>
+<li><strong>"怪"在何处</strong>：重抽样逐风险集独立进行——同一个体可在不同风险集中"死多次"；风险集被视为独立实体。</li>
+<li>机制：规模 n、含 d 事件的风险集中，按分数比例概率无放回抽 d 个"新事件"，重估系数；重复若干次。</li>
+<li><code>coxreg(..., boot = 300)</code>：bootstrap 样本存于 <code>fit$bootstrap</code>（参数数 × 重复数矩阵）。例：child 数据（26574 人、5616 死亡、2497 个风险集）跑 300 次约 19 分钟。</li>
+<li>结果对比：bootstrap 均值 -0.084 vs 点估计 -0.0833；bootstrap SE 略小于解析 SE。中小样本下这是标准误可靠性的补充手段。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>拆行法为什么"形式等价于"两个个体（一删失一进入）？<code>Surv(enter, exit, event)</code> 在此扮演什么角色？</li>
+<li>内源性时变协变量的危险与 TTE 课程中哪个问题同构？什么时候用外生/共同协变量替代？</li>
+<li><code>cox.zph</code> 全流程中，因子与连续变量分别怎么处理？</li>
+<li>Efron/Breslow/exact/ml 四法的适用边界？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/06_Cox%E5%9B%9E%E5%BD%92%E8%BF%9B%E9%98%B6.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(6);</script>
+</body>
+</html>

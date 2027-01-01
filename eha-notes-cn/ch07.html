@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 第 7 章 登记型生存数据模型 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 大数据与参数模型 · 第 7 章 登记型生存数据模型</div>
+<article class="content">
+<h1 id="第-7-章-登记型生存数据模型">第 7 章 登记型生存数据模型</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<p>本章针对"数据大到传统个体级方法吃不消"的场景：无论个体数据还是表格数据，最终都<strong>化归为表格分析</strong>。技术底座是<strong>分段常数风险（PCH）比例风险模型</strong> + Poisson 回归。</p>
+<h2 id="71-表格数据tpchreg--oe">7.1 表格数据：<code>tpchreg</code> + <code>oe()</code></h2>
+<ul>
+<li>原料：<code>swepop</code>（年均人口 ≈ 暴露时间代理）+ <code>swedeaths</code>（死亡数），按 (年龄, 性别, 年份) 对齐合并。</li>
+<li>响应是二维的 <strong>occurrence/exposure 形式</strong> <code>(deaths, pop)</code>：</li>
+</ul>
+<pre class="r"><code>sw$year.1995 &lt;- sw$year - 1995        # 连续协变量先居中
+fit &lt;- tpchreg(oe(deaths, pop) ~ sex + year.1995,
+               time = age, last = 101, data = sw)</code></pre>
+<p>要点：</p>
+<ul>
+<li><strong>0.7 秒跑完 474 万死亡事件</strong>——表格化的威力；</li>
+<li><code>oe(event, exposure)</code> 是二维响应；<code>time = age</code> 指定分段轴；<code>last = 101</code> 只影响右尾画图，不影响估计；</li>
+<li>输出含 <strong>restricted mean survival</strong>（参考个体的期望余寿）——参考值选择（此处女性、1995 年）直接决定它，故连续协变量必须居中到有意义的位置。</li>
+</ul>
+<h3 id="检查-ph超大样本下的思路转变">检查 PH：超大样本下的思路转变</h3>
+<ul>
+<li>形式检验在此<strong>几乎无意义</strong>——数百万事件下任何零假设都会被拒绝。</li>
+<li>更好的做法：<strong>分层作图</strong>。先画普通尺度（低龄死亡率太低看不出），再画对数尺度，最后直接画<strong>风险比随年龄的曲线</strong>（男/女比值）——信息量最大。</li>
+<li>发现：女性优势在成年早期最大，50 岁后回升（作者猜测与生育期重合），且该模式随年代消退。</li>
+<li>附加结论：2019 年瑞典死亡率异常低，2020 COVID 使期望寿命女性掉约 5 个月、男性近 9 个月（时期数据解读）。</li>
+</ul>
+<h2 id="72-个体大数据--表格totpch-流水线">7.2 个体大数据 → 表格：<code>toTpch</code> 流水线</h2>
+<p>LISA 登记数据（2001–2013 年度普查，58 万人/年档）：</p>
+<ol type="1">
+<li>年度记录转生存格式：<code>enter</code> = 普查日 − 生日，<code>exit</code>/<code>event</code> 视死亡日是否落在下一年内决定；</li>
+<li><code>floor(birthdate)</code> 造 <code>cohort</code>（出生年）；</li>
+<li><strong><code>toTpch(Surv(...) ~ 协变量, cuts = 5年一档)</code></strong>：把 580 万行压缩成 4.9 万行的 (事件数, 暴露量, 年龄段) 表——底层是 Poisson 回归，<code>event</code> 为响应、<code>log(exposure)</code> 为 offset；</li>
+<li>13 张年度表 <code>rbind</code> 合并后用 <code>tpchreg</code> 分析。</li>
+</ol>
+<p>两个关键节省技巧：</p>
+<ul>
+<li><strong>先聚合再回归</strong>：不用的因子（region 25 水平、cohort 92 水平）先用 <code>aggregate()</code> 压掉，48.9 万行 → 4493 行，计算时间 17 秒 → 0.17 秒，结果不变。<code>aggregate</code> 的公式写法与 <code>tpchreg</code> 几乎一致（<code>cbind</code> 代替 <code>oe</code>，去掉 <code>strata</code>）。</li>
+<li><strong>p 值的失效</strong>：超大样本下所有 p 值实际为零；且这接近"全面调查"，作者干脆说 p 值已无意义。此时只看效应量（HR、restricted mean）。</li>
+<li>结果解读示例：30 岁已婚 worker，男性期望卒于 82.6 岁、女性 87.0 岁（restricted mean 52.57 / 57.02）。</li>
+</ul>
+<h2 id="73-共同协变量--表格化温度与死亡率">7.3 共同协变量 × 表格化（温度与死亡率）</h2>
+<p>第 6 章的 <code>make.communal</code> 会产生巨表（270 万条），解决之道 = <strong>make.communal 后立刻 toTpch</strong>：</p>
+<ul>
+<li>例 A（1901–1950 Umeå 低温）：日最高温 → 按月取最小值（600 个观测）→ <code>make.communal(period = 1/12)</code> 按月切 → <code>toTpch(cuts = 5年一档)</code> 压到 1.9 万行。Cox 跑 270 万条约 2 分钟 vs 表格化 0.25 秒，<strong>结论一致</strong>：温度越高死亡率越低（HR 0.994/度）。</li>
+<li>例 B（1990–2014 高温）：80+ 岁女性死亡率对 <code>I(temp &gt; 29)</code> 的 HR≈1.38，两种途径（表格 PCH / 个体 Cox）几乎相同——极热天气使高龄女性死亡风险升约 30%（CI 7–77%）。</li>
+</ul>
+<p>工程经验：<code>yearmonth = year*100 + month</code> 这类编码技巧方便 match 合并；切出的极短区间要手动微调避免 accidental ties。</p>
+<h2 id="本章方法论总结">本章方法论总结</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>工具链</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>天生表格（人口/死亡统计）</td>
+<td><code>oe(deaths, pop) ~ ... , tpchreg(time = age)</code></td>
+</tr>
+<tr>
+<td>个体大数据</td>
+<td><code>toTpch</code> → <code>tpchreg</code></td>
+</tr>
+<tr>
+<td>共同协变量</td>
+<td><code>make.communal</code> → <code>toTpch</code> → <code>tpchreg</code></td>
+</tr>
+<tr>
+<td>PH 检验</td>
+<td>放弃 p 值，改用分层 + 对数尺度/风险比作图</td>
+</tr>
+</tbody>
+</table>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>为什么超大样本下 PH 的形式检验失效？"分层作图"的具体画法是什么？</li>
+<li><code>toTpch</code> 输出表的三列新变量分别是什么？后台对应什么统计模型？</li>
+<li>"先 aggregate 再回归"为什么结果不变、提速 99%？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/07_%E7%99%BB%E8%AE%B0%E5%9E%8B%E7%94%9F%E5%AD%98%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(7);</script>
+</body>
+</html>

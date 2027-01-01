@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04 第 4 章 协变量与回归 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / Cox 回归与扩展 · 第 4 章 协变量与回归</div>
+<article class="content">
+<h1 id="第-4-章-协变量与回归">第 4 章 协变量与回归</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="41-协变量的三种类型">4.1 协变量的三种类型</h2>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>取值</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连续协变量（covariate）</td>
+<td>区间内取值，有序</td>
+<td>年龄、血压、体重</td>
+</tr>
+<tr>
+<td>因子（factor）</td>
+<td>有限个无序值</td>
+<td>婚姻状况、职业、出生队列</td>
+</tr>
+<tr>
+<td>指示变量（indicator）</td>
+<td>两值因子</td>
+<td>性别、是否本地出生</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>两值因子按 0/1 数值编码后可当连续协变量处理。</li>
+<li>R 中无需手工造 dummy，<code>factor()</code>/<code>as.factor()</code> 在后台完成。</li>
+</ul>
+<h2 id="42-连续变量的因子化">4.2 连续变量的因子化</h2>
+<p><strong>动机（例 4.1）</strong>：母亲年龄对婴儿死亡率的影响是 U 形——"年轻危险、高龄也危险"，风险次序与年龄次序既不同向也不同向反向，线性效应无法刻画。解法：分段因子化。</p>
+<pre class="r"><code>age.group &lt;- cut(child$m.age, c(15, 25, 35, 51))
+table(age.group, useNA = &quot;ifany&quot;)</code></pre>
+<ul>
+<li><code>cut()</code> 默认<strong>右闭左开</strong> <code>(15,25]</code>，恰好压线的观测归入较低区间；<code>right = FALSE</code> 可反转。</li>
+<li>落在最小值以下或最大值以上的观测自动变 <code>NA</code>——注意这可能悄悄丢数据。</li>
+<li>用 <code>age.window(ch, c(0,1))</code> 先把随访截到 1 岁再拟合，输出显示 25–35 岁组风险最低（0.945），35+ 组最高（1.094）。</li>
+</ul>
+<h2 id="43-交互效应本章核心">4.3 交互效应（本章核心）</h2>
+<p>以 oldmort 数据为例，遍历因子×因子、因子×连续、连续×连续三种组合。</p>
+<h3 id="431-因子--因子sex--farmer">4.3.1 因子 × 因子（sex × farmer）</h3>
+<ul>
+<li>主效应模型 <code>sex + farmer</code>：女性风险为男性的 79.3%，农场主为非农场主的 88.0%；乘性结构下"女性农场主"= 0.793×0.880 ≈ 69.8%（相对男性非农场主）。</li>
+<li>检验交互：公式中 <code>+</code> 改 <code>*</code>：
+<pre class="r"><code>fit4 &lt;- coxreg(Surv(enter, exit, event) ~ sex * farmer, data = om)</code></pre></li>
+<li><strong>输出格式变化</strong>：有交互时先给 <code>drop1</code> 式的逐项删除 χ² 检验，且系数表给 <strong>Wald p</strong>（而非 LR p）。</li>
+<li>交互显著（LR p=0.011）：交互系数 0.291 ⟹ 农场主中女性风险 = 0.743×1.338 ≈ 99.4%（相对农场主男性）——<strong>农场主内部性别差异几乎消失，非农场主中差异巨大</strong>。</li>
+<li>解读与建模建议：交互显著时，<strong>分层分析（<code>strata(sex)</code>）或分组分别拟合</strong>往往是更清晰的选择。</li>
+<li>因果提示：作者提醒"差异存在 ≠ 因果"，如农场主多为已婚，本数据中甚至没有未婚女性农场主——混杂结构先于模型。</li>
+</ul>
+<h3 id="432-因子--连续sex--birthdate">4.3.2 因子 × 连续（sex × birthdate）</h3>
+<ul>
+<li><strong>交互出现时的解读陷阱</strong>：不加居中时 <code>sexfemale</code> 主效应系数高达 9.12（exp = 9162！）——因为参考点是 birthdate = 0，即"公元 0 年出生的女性 vs 男性"，纯属荒谬外推。</li>
+<li><strong>规则：有交互时连续协变量必须居中</strong>。减去 1810 后，参考点变为"男性、1810 年出生"，主效应 -0.264（76.8%）立即可读。</li>
+<li>几何解释：sex 的两个系数是两条直线的<strong>截距</strong>，birthdate 及交互系数给出两条<strong>斜率</strong>（男性 -0.00327，女性 -0.00846）——女性 mortality 随出生年份下降更快，性别差距随世代扩大。</li>
+</ul>
+<h3 id="433-连续--连续birthdate--imrbirth">4.3.3 连续 × 连续（birthdate × imr.birth）</h3>
+<p>参考点为两个连续变量取 0（已居中的 birthdate 与 imr.birth=0），给定点 <span class="math inline">\((x,y)\)</span> 的相对风险：</p>
+<p><span class="math display">\[\exp(-0.03024\,x + 0.02004\,y + 0.00158\,xy)\]</span></p>
+<p>解读模式与上一小节相同：主效应 + 交互项合起来算。</p>
+<h2 id="44-系数解读">4.4 系数解读</h2>
+<ul>
+<li>连续协变量：<span class="math inline">\(x\)</span> 增 1 单位，风险乘 <span class="math inline">\(e^\beta\)</span>——<span class="math inline">\(e^\beta\)</span> 即相对风险（hazard ratio），比 <span class="math inline">\(\beta\)</span> 本身直观得多。</li>
+<li>因子协变量：<span class="math inline">\(e^\beta\)</span> 是相对参考类的风险比。</li>
+</ul>
+<h2 id="45-模型选择建议原书经验法则">4.5 模型选择建议（原书经验法则）</h2>
+<ul>
+<li><strong>没有"真实模型"，只有有用模型</strong>（Box 名言）；多个模型可能都有用。</li>
+<li>重要协变量应保留在模型中。</li>
+<li><strong>避免自动逐步回归</strong>（avoid stepwise!）。</li>
+<li>有交互项时，对应主效应项必须保留在模型中（个别例外见第 10 章）。</li>
+<li>嵌套模型可用形式化检验（附录 A 有精确定义）。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>交互模型里 <code>sexfemale</code> 系数 9.12 是怎么来的？为什么居中后变 -0.26？这提示交互模型下报告主效应要注意什么？</li>
+<li><code>cut()</code> 的左右开闭与 NA 处理规则分别是什么？</li>
+<li>为什么说 log-rank 的"显著"与交互分析后"分组别拟合"在 oldmort 案例中相互印证？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/04_%E5%8D%8F%E5%8F%98%E9%87%8F%E4%B8%8E%E5%9B%9E%E5%BD%92.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(4);</script>
+</body>
+</html>

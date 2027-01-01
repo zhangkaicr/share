@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event History Analysis with R · 中文精读笔记 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="hero"><h1>Event History Analysis with R（第 2 版）· 中文精读笔记</h1><p>基于 Göran Broström《Event History Analysis with R, Second Edition》（CRC Press 2021，配套 R 包 <code>eha</code>）的 12 篇中文精读笔记：以要点归纳、公式解读与 R 代码讲评为主，</p><p>覆盖生存数据基础、Cox 回归全链路、Poisson/表格大数据流水线（PCH）、参数模型与 AFT、frailty、因果与匹配、竞争风险。</p><p style="font-size:12.5px">注：本站为学习笔记而非原书翻译，原书版权归 Göran Broström / CRC Press 所有。</p><a class="start" href="ch00.html">开始阅读：00 前言与附录导读 &rarr;</a></div><h2 style="font-size:16px;margin:0 0 16px">笔记目录（共 12 篇）</h2><div class="toc-grid"><div class="part-card"><h3>导读</h3><ul><li><a href="ch00.html"><span style="color:var(--muted);display:inline-block;width:24px">00</span>前言与附录导读<span style="color:var(--muted);font-size:11.5px"> — 前言要点与附录 A–D 速查</span></a></li></ul></div><div class="part-card"><h3>基础与数据</h3><ul><li><a href="ch01.html"><span style="color:var(--muted);display:inline-block;width:24px">01</span>第 1 章 事件史与生存数据<span style="color:var(--muted);font-size:11.5px"> — 生存数据三要素、删失/截断、核心数据集</span></a></li><li><a href="ch02.html"><span style="color:var(--muted);display:inline-block;width:24px">02</span>第 2 章 单样本数据：非参数估计<span style="color:var(--muted);font-size:11.5px"> — 风险集、Nelson–Aalen、Kaplan–Meier</span></a></li></ul></div><div class="part-card"><h3>Cox 回归与扩展</h3><ul><li><a href="ch03.html"><span style="color:var(--muted);display:inline-block;width:24px">03</span>第 3 章 比例风险与 Cox 回归<span style="color:var(--muted);font-size:11.5px"> — PH 假设、log-rank、Cox 推导与实现</span></a></li><li><a href="ch04.html"><span style="color:var(--muted);display:inline-block;width:24px">04</span>第 4 章 协变量与回归<span style="color:var(--muted);font-size:11.5px"> — 因子化、交互效应、模型选择</span></a></li><li><a href="ch05.html"><span style="color:var(--muted);display:inline-block;width:24px">05</span>第 5 章 Poisson 回归<span style="color:var(--muted);font-size:11.5px"> — Poisson–Cox 等价、表格数据</span></a></li><li><a href="ch06.html"><span style="color:var(--muted);display:inline-block;width:24px">06</span>第 6 章 Cox 回归进阶<span style="color:var(--muted);font-size:11.5px"> — 时变协变量、ties、分层、残差、bootstrap</span></a></li></ul></div><div class="part-card"><h3>大数据与参数模型</h3><ul><li><a href="ch07.html"><span style="color:var(--muted);display:inline-block;width:24px">07</span>第 7 章 登记型生存数据模型<span style="color:var(--muted);font-size:11.5px"> — toTpch/tpchreg 表格化流水线</span></a></li><li><a href="ch08.html"><span style="color:var(--muted);display:inline-block;width:24px">08</span>第 8 章 参数模型<span style="color:var(--muted);font-size:11.5px"> — Weibull/Gompertz PH、AFT、离散时间</span></a></li></ul></div><div class="part-card"><h3>进阶主题</h3><ul><li><a href="ch09.html"><span style="color:var(--muted);display:inline-block;width:24px">09</span>第 9 章 多变量生存模型（Frailty）<span style="color:var(--muted);font-size:11.5px"> — 选择效应、共享 frailty、NA 陷阱</span></a></li><li><a href="ch10.html"><span style="color:var(--muted);display:inline-block;width:24px">10</span>第 10 章 因果与匹配<span style="color:var(--muted);font-size:11.5px"> — 三大学派、动态路径分析、匹配数据</span></a></li><li><a href="ch11.html"><span style="color:var(--muted);display:inline-block;width:24px">11</span>第 11 章 竞争风险模型<span style="color:var(--muted);font-size:11.5px"> — 原因别风险、CIF、Fine–Gray</span></a></li></ul></div></div><div class="foot">原书在线版：<a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">ehar.se/r/ehar2</a> · <a href="src/">查看全部笔记 Markdown 源文件</a></div></div></main></div>
+<script src="book.js"></script>
+<script>bookInit(null);</script>
+</body>
+</html>

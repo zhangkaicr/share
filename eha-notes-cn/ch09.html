@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09 第 9 章 多变量生存模型（Frailty） · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 进阶主题 · 第 9 章 多变量生存模型（Frailty）</div>
+<article class="content">
+<h1 id="第-9-章-多变量生存模型frailty">第 9 章 多变量生存模型（Frailty）</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="91-开篇例混合分布的选择效应">9.1 开篇例：混合分布的"选择效应"</h2>
+<p>两个等大的指数组（<span class="math inline">\(\lambda_1 \ne \lambda_2\)</span>）混合后，总体风险函数为加权平均：</p>
+<p><span class="math display">\[h(t) = \omega(t)\lambda_1 + (1-\omega(t))\lambda_2,\qquad \omega(t)=\frac{e^{-\lambda_1 t}}{e^{-\lambda_1 t}+e^{-\lambda_2 t}}\]</span></p>
+<p>极限行为 <span class="math inline">\(h(t)\to\min(\lambda_1,\lambda_2)\)</span>：<strong>弱者先死，幸存队列越来越"强壮"，总体风险曲线单调下降趋于最强组的水平</strong>——这就是 Vaupel 等人 1979 年提出 frailty 概念的核心（"个体比队列老得快"）。</p>
+<ul>
+<li><strong>关键识别问题</strong>：仅凭数据无法区分"齐次总体 + 下降的风险曲线"与"异质总体 + 各自常数风险"。</li>
+<li>推论：<strong>个体 frailty 模型（<span class="math inline">\(Z_i\)</span> 独立同分布）识别性差，作者建议回避</strong>。</li>
+</ul>
+<h2 id="92-共享-frailtyshared-frailty">9.2 共享 frailty（shared frailty）</h2>
+<ul>
+<li>与线性模型中的层次模型/混合效应模型对应。假设<strong>组间独立、组内相关</strong>，最自然的用法。</li>
+<li>结构：分层 Cox（每层一条基线）+ 层级乘子 <span class="math inline">\(h_{i0}(t)=Z_i h_0(t)\)</span>，即</li>
+</ul>
+<p><span class="math display">\[h_i(t;\mathbf{x}) = h_0(t)\,e^{\boldsymbol\beta\mathbf{x}+U_i},\qquad U_i\sim N(0,\sigma^2)\]</span></p>
+<p><span class="math inline">\(Z\)</span> 也可取 gamma 分布。实现用 <strong><code>coxme</code></strong> 包：</p>
+<pre class="r"><code>fit &lt;- coxme(Surv(next.ivl, event) ~ age + ses + parity + (1 | id), data = fe)</code></pre>
+<ul>
+<li><code>sigma^2</code> 无 p 值：<span class="math inline">\(\sigma=0\)</span> 在参数空间<strong>边界</strong>上，普通渐近理论失效。</li>
+<li><strong>经验做法</strong>：拟合无 frailty 的对照模型，比较 integrated loglik；差值 Δ ≈ 486，取 <span class="math inline">\(2\Delta\)</span> 当 <span class="math inline">\(\chi^2(1)\)</span>、p 值减半——边界情形的近似校正。</li>
+<li>本例结论：母亲间生育间隔的异质性很强（<span class="math inline">\(\sigma^2=0.565\)</span>）。</li>
+<li><strong>参数化替代</strong>：<code>glmmML</code>（Poisson + <code>survSplit</code> 切片 + offset），<code>cluster = id, method = "ghq"</code>，混合分布尺度 0.851——结论一致，但作者推荐非参数的 coxme。</li>
+</ul>
+<h3 id="warning-na-陷阱本章最重要的警示案例">⚠️ NA 陷阱（本章最重要的警示案例）</h3>
+<p>oldmort 数据用 <code>(1 | m.id)</code> 拟合 frailty 后，loglik 是 -5693；直接与全样本 fixed-effects 模型（loglik -13558）比较会得出"frailty 效应巨大"的错觉。真相：<strong>m.id 缺失近 50%，coxme 默认按行删除 NA</strong>，两次分析根本不在同一个数据集上。先 <code>oldmort[!is.na(m.id), ]</code> 再拟合无 frailty 模型，loglik -5693.8 vs -5693.4——<strong>完全没有 frailty 效应</strong>。</p>
+<p>教训：</p>
+<ol type="1">
+<li><code>coxme</code> 输出的 "observations deleted due to missingness" 警告必须当回事；</li>
+<li>模型比较前先统一样本；多步比较中极易忘记。</li>
+</ol>
+<h2 id="93-分层替代-frailty">9.3 分层替代 frailty</h2>
+<ul>
+<li>分层 = 每个母亲一层，生育间隔只与同一母亲的其他间隔比较。</li>
+<li><strong>代价</strong>：层内常数的协变量（如 ses）效应无法估计；层内变化的协变量（parity、母亲年龄、prev.ivl）适合分层分析。</li>
+<li>对比结果：分层后 parity 效应增强（-0.084 → -0.329）、prev.ivl 效应减弱（-0.319 → -0.054）——聚合比较会稀释"产次"效应、放大"前次间隔"效应。</li>
+<li>例外技巧：层内常数协变量可以只以<strong>交互项</strong>形式进入分层模型（不进主效应）——第 10 章 <code>mage</code> 就是这个用法。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>混合分布的选择效应如何"制造"出下降的总体风险曲线？为什么个体 frailty 模型识别性差？</li>
+<li>边界参数的"χ² 减半 p 值"近似怎么来的？</li>
+<li>NA 行删除如何污染模型比较？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/09_%E5%A4%9A%E5%8F%98%E9%87%8F%E7%94%9F%E5%AD%98%E6%A8%A1%E5%9E%8B_Frailty.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(9);</script>
+</body>
+</html>

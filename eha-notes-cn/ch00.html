@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>00 前言与附录导读 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 导读 · 前言与附录导读</div>
+<article class="content">
+<h1 id="前言与附录导读">前言与附录导读</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="前言第二版2021的三个信号">前言（第二版，2021）的三个信号</h2>
+<ol type="1">
+<li><strong>技术重心转移</strong>：从 Cox 回归转向"分段常数基线的参数比例风险模型"——大样本、海量事件下，表格化 + 充分性原则削减无关噪声，用同等精度大幅省算力。但作者提醒：被削减的噪声（残差）在<strong>模型评价</strong>时仍有用。</li>
+<li><strong>p 值呈现的两条纪律</strong>：只呈现相关的 p 值；确保用的是<strong>似然比型</strong>而非 Wald 型——<code>eha</code> 的新汇总函数即为此设计。</li>
+<li><strong>书与包共生</strong>：所有示例数据都在 <code>eha</code> 包里（mort、oldmort、child、fert、infants、scania、swepop、swedeaths 等），可边读边跑。第二版新增第 4 章（协变量与回归）与第 7 章（登记数据模型），章节重排使逻辑流更顺。</li>
+</ol>
+<h2 id="附录-a基本统计概念">附录 A：基本统计概念</h2>
+<ul>
+<li>推断的核心仍是<strong>参数</strong>与<strong>估计量</strong>之别——"总体死亡率"是假设概念，数据比值只是（至多）其估计；作者反驳"大数据不需要模型"的说法。</li>
+<li>区间估计与假设检验的互换：零假设对应参数 = 0，置信区间不含 0 即拒绝。</li>
+<li><strong>log-rank 的推导基础</strong>：固定两侧边际后 <span class="math inline">\(d_1\)</span> 服从超几何分布——期望 <span class="math inline">\(E = d\,n_1/n\)</span>、方差可算，逐事件时间汇总 <span class="math inline">\((O-E)/V\)</span> 得卡方。第 3 章的两样本演示即源于此。</li>
+</ul>
+<h2 id="附录-b生存分布族速查">附录 B：生存分布族速查</h2>
+<ul>
+<li>R 分布函数四件套 d/p/q/r；<code>eha</code> 额外提供 h/H 前缀（风险与累积风险）函数。</li>
+<li><strong>指数分布</strong>：常数风险、无记忆、无老化；人口学无用但作为参照与积木（电子元件可靠性建模常用）。</li>
+<li><strong>PCH 分布</strong>：切点向量 + 各段常数水平（水平数 = 切点数 + 1，末段开放）；足够细切分时可逼近任意连续分布——大数据下 Cox 的严肃竞争者。</li>
+<li><strong>Weibull</strong>：形状 p、尺度 λ；p=1 退化为指数。<strong>Weibull 图</strong>：<span class="math inline">\(\ln H(t) = p\ln t - p\ln\lambda\)</span> 是直线——Nelson–Aalen 对 log 时间作图即图形检验；斜率 1 ⟹ 指数。mort 数据形状估计 1.393 且显著 ≠1，拒绝指数。</li>
+<li>适用性提醒：成人死亡率 Weibull"长得太慢"（应换 Gompertz），0–15 岁 U 形风险 Weibull 不适用（单调风险限制）。</li>
+<li><strong>Lognormal / loglogistic</strong>：风险先升后降；前者无封闭形式、后者有；log 变换后分别对应正态/Logistic。</li>
+</ul>
+<h2 id="附录-cr-入门要点">附录 C：R 入门（要点）</h2>
+<ul>
+<li>面向初学者的 R 环境、安装、数据框操作、绘图基础。有经验的读者可跳过；主要价值是把示例数据的调用方式集中在 <code>library(eha)</code> 一行之后。</li>
+</ul>
+<h2 id="附录-d生存分析-r-包地图">附录 D：生存分析 R 包地图</h2>
+<table>
+<thead>
+<tr>
+<th>包</th>
+<th>定位</th>
+<th>关键函数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>survival</code></td>
+<td>基石（recommended，随 R 自带）</td>
+<td><code>coxph</code>（支持左截断、时变、分层、聚类 jackknife、frailty）、<code>survfit</code>、<code>survreg</code>（AFT，不支持左截断）、<code>cox.zph</code>、<code>aareg</code></td>
+</tr>
+<tr>
+<td><code>eha</code></td>
+<td>本书主题</td>
+<td><code>coxreg</code>（基于 coxph 但扩展：<code>method="ml"</code> 离散时间、风险集抽样 max.survs、怪异 bootstrap、时变 case weights）、<code>phreg</code>/<code>pchreg</code>/<code>tpchreg</code>（参数 PH，尤其 PCH）、<code>aftreg</code>、<code>age.window</code>/<code>cal.window</code>（Lexis 切割）、<code>make.communal</code>（外生时变协变量）、<code>toTpch</code>（表格化）</td>
+</tr>
+<tr>
+<td><code>coxme</code></td>
+<td>frailty 混合效应 Cox</td>
+<td><code>coxme</code>；作者 Therneau 本人认定其为 frailty 首选</td>
+</tr>
+<tr>
+<td><code>timereg</code> / <code>cmprsk</code></td>
+<td>加法风险 / 竞争风险</td>
+<td>见第 10、11 章</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选型经验</strong>：常规 Cox 用 <code>coxph</code> 或 <code>coxreg</code> 均可；frailty 用 <code>coxme</code>；离散时间/表格/大数据 PCH 用 <code>eha</code>；竞争风险用 <code>cmprsk</code>；AFT 优先 <code>eha::aftreg</code>（支持左截断）。</p>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/00_%E5%89%8D%E8%A8%80%E4%B8%8E%E9%99%84%E5%BD%95%E5%AF%BC%E8%AF%BB.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(0);</script>
+</body>
+</html>

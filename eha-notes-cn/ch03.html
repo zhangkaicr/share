@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03 第 3 章 比例风险与 Cox 回归 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / Cox 回归与扩展 · 第 3 章 比例风险与 Cox 回归</div>
+<article class="content">
+<h1 id="第-3-章-比例风险与-cox-回归">第 3 章 比例风险与 Cox 回归</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="31-比例风险ph假设">3.1 比例风险（PH）假设</h2>
+<p><strong>定义</strong>：两组风险函数满足 <span class="math inline">\(h_1(t) = \psi\, h_0(t)\)</span>，对<strong>所有</strong> <span class="math inline">\(t\ge 0\)</span> 成立，<span class="math inline">\(\psi\)</span> 为不依赖时间的正常数。由此立得 <span class="math inline">\(H_1(t)=\psi H_0(t)\)</span>。</p>
+<ul>
+<li>关键在"对所有 t"：即两组的相对优势在任何年龄都一样大。</li>
+<li><strong>例 3.1 用瑞典 2001–2020 分性别死亡率证伪"常识"</strong>：男女死亡率的比值随年龄变化（高龄趋同），PH 并不成立。</li>
+<li><strong>图示检查技巧</strong>：
+<ul>
+<li>把各组 Nelson–Aalen 曲线画在同一图上，<strong>取对数尺度</strong>——PH 成立时对数尺度上曲线垂直距离恒定，肉眼易判；</li>
+<li>对数尺度还有放大低年龄段小数值的作用；</li>
+<li>Weibull 图（log-log 尺度）：直线 = Weibull 拟合好；斜率为 1 = 指数分布。</li>
+</ul></li>
+<li><strong>重要推论</strong>：风险成比例 ⟹ 累积风险成比例（同一 ψ）；但<strong>密度与生存函数不可能成比例</strong>（除 ψ=1 的平凡情形）。做生存曲线对比图时要记住这一点。</li>
+</ul>
+<h2 id="32-log-rank-检验">3.2 Log-rank 检验</h2>
+<ul>
+<li>定位：<span class="math inline">\(k\)</span> 组生存函数相等的检验，对 PH 备择假设功效高，偏离 PH 时可能很弱。</li>
+<li><strong>构造逻辑</strong>（值得掌握原理而非只记公式）：
+<ol type="1">
+<li>在每个观测事件时间做一张 <span class="math inline">\(k\times 2\)</span> 表；</li>
+<li>在 <span class="math inline">\(H_0\)</span>（各组无差异）下按超几何分布算各组"期望死亡数"与方差；</li>
+<li>汇总 <span class="math inline">\((O - E)\)</span> 得卡方统计量，自由度 <span class="math inline">\(k-1\)</span>。</li>
+</ol></li>
+<li><code>eha</code> 实现：
+<pre class="r"><code>fit &lt;- logrank(Surv(enter, exit, event), group = sex, data = om)</code></pre>
+例中男女差异极显著（<span class="math inline">\(\chi^2=19.2\)</span>, df=1）。</li>
+<li><strong>两个局限</strong>：
+<ol type="1">
+<li>它不回答"差异有多大"——效应量要靠 Cox 回归；</li>
+<li>结论依赖 PH 假设。不过作者给出一个实用注解：<strong>若检验结果已经是"拒绝"，则 PH 违反本身也意味着组间有差异</strong>，结论方向仍可靠。</li>
+</ol></li>
+<li><span class="math inline">\(k&gt;2\)</span> 时用因子分组即可（如按 <code>civ</code> 三水平），自由度 = 水平数 − 1。</li>
+</ul>
+<h2 id="33-从两组到一般-cox-回归推导路径">3.3 从两组到一般 Cox 回归（推导路径）</h2>
+<p>作者刻意用"渐进构造"讲 Cox 模型，逻辑链是：</p>
+<ol type="1">
+<li><strong>两组</strong>：<span class="math inline">\(h_1=\psi h_0\)</span> 改写为 <span class="math inline">\(h_x(t)=\psi^x h_0(t),\ x\in\{0,1\}\)</span>，令 <span class="math inline">\(\psi=e^\beta\)</span>： <span class="math display">\[h(t;x) = e^{\beta x} h_0(t)\]</span></li>
+<li><strong><span class="math inline">\(k+1\)</span> 组</strong>：选参考组，用 <span class="math inline">\(k\)</span> 个指示变量 <span class="math inline">\(\mathbf{x}\)</span>，<span class="math inline">\(h(t;\mathbf{x})=h_0(t)e^{\mathbf{x}\boldsymbol\beta}\)</span>；</li>
+<li><strong>一般模型</strong>：<span class="math inline">\(\mathbf{x}\)</span> 取任意值，数据形式 <span class="math inline">\((t_{i0}, t_i, d_i, \mathbf{x}_i)\)</span>（<span class="math inline">\(t_{i0}\)</span> 为左截断时点）： <span class="math display">\[h(t;\mathbf{x}_i) = h_0(t)\, e^{\mathbf{x}_i\boldsymbol\beta}\]</span></li>
+</ol>
+<ul>
+<li>待估对象有二：<span class="math inline">\(\boldsymbol\beta\)</span>（用<strong>偏似然</strong>，Cox 1975）与基线风险 <span class="math inline">\(h_0(t)\)</span>。</li>
+<li>参考组的选择不改变模型本身，只改变表示方式。</li>
+</ul>
+<h2 id="34-基线累积风险的估计breslow-型">3.4 基线累积风险的估计（Breslow 型）</h2>
+<p><span class="math display">\[\hat H_0(t) = \sum_{t_j\le t} \frac{d_j}{\sum_{m\in R_j} e^{\mathbf{x}_m\hat{\boldsymbol\beta}}}\]</span></p>
+<ul>
+<li>当 <span class="math inline">\(\hat{\boldsymbol\beta}=0\)</span> 时退化为 Nelson–Aalen 估计——两者一脉相承。</li>
+<li>特定协变量向量下：<span class="math inline">\(\hat H(t;\mathbf{x}) = \hat H_0(t)e^{\mathbf{x}\hat{\boldsymbol\beta}}\)</span>，<span class="math inline">\(\hat S(t;\mathbf{x})=\exp(-\hat H(t;\mathbf{x}))\)</span>。</li>
+<li><strong><code>eha</code> 的一个重要立场</strong>：基线风险在<strong>协变量取 0 处</strong>（因子取参考类）估计，而其他不少包用协变量均值作参考。作者认为均值参考是坏习惯——换子集时"均值"会漂移，导致结果不可比； practitioner 应自行选择有意义、在观测范围内的参考值。</li>
+<li>参考值的选择只在两处有影响：① 模型含交互时主效应估计会变；② 基线风险/生存函数的估计。</li>
+</ul>
+<h2 id="35-离散时间下的比例风险">3.5 离散时间下的比例风险</h2>
+<ul>
+<li>离散风险是条件概率，取值限在 (0,1)，直接乘常数可能超 1，故定义不同。</li>
+<li>视离散为"连续真值被分组"的产物，推导得：</li>
+</ul>
+<p><span class="math display">\[P(t_{j-1}\le T&lt;t_j \mid T\ge t_{j-1};\mathbf{x}) = 1-(1-h_j)^{\exp(\boldsymbol\beta\mathbf{x})}\]</span></p>
+<ul>
+<li><strong>重要结论</strong>：离散时间 PH 模型 = <strong>cloglog 联接的 logistic 回归</strong>。每个可能事件区间引入一个 <span class="math inline">\(\alpha_j\)</span>（对应连续情形的基线风险），与回归系数一同估计。这是做大样本离散时间分析（第 7 章 Poisson 法）的理论桥梁。</li>
+</ul>
+<h2 id="36-在-r-中实现child-数据">3.6 在 R 中实现（child 数据）</h2>
+<pre class="r"><code>ch &lt;- child[, c(&quot;birthdate&quot;,&quot;sex&quot;,&quot;socBranch&quot;,&quot;enter&quot;,&quot;exit&quot;,&quot;event&quot;)]
+str(ch)   # 26574 obs，因子变量看 levels
+res &lt;- coxreg(Surv(exit, event) ~ sex + socBranch + birthdate, data = ch)
+print(summary(res), digits = 4)</code></pre>
+<ul>
+<li><strong>Date 类型的坑</strong>：Date 底层单位是"天"，系数显示 0.0000 却显著——时间尺度太细。解法：换算成"年"作为单位：
+<pre class="r"><code>ch$cohort &lt;- floor(toTime(ch$birthdate))   # eha::toTime 把 Date 转为年数</code></pre></li>
+<li><strong>基线图的外推陷阱</strong>：直接用未居中的 birthdate 拟合，基线图对应"公元 0 年出生的下层男性"——无意义的外推。居中（如减去 1860）后基线图才有可读性。</li>
+<li>居中后系数不变（无交互时），但<strong>基线生存函数图会变</strong>（累积风险图不变）——练习题里让读者自己验证。</li>
+<li>输出格式：<code>summary(fit, short = TRUE)</code> 抑制表格下方的通用统计量。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>为什么对数尺度图更适合检查 PH？PH 成立时密度/生存函数为什么不可能也成比例？</li>
+<li>Log-rank 检验的 <span class="math inline">\((O-E)\)</span> 从哪张表来？它的两个局限是什么？</li>
+<li><code>eha</code> 与其他包在基线风险参考值上的分歧，实际后果是什么？</li>
+<li>离散时间 PH 为什么等价于 cloglog logistic 回归？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/03_%E6%AF%94%E4%BE%8B%E9%A3%8E%E9%99%A9%E4%B8%8ECox%E5%9B%9E%E5%BD%92.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(3);</script>
+</body>
+</html>

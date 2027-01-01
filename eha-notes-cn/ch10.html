@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10 第 10 章 因果与匹配 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / 进阶主题 · 第 10 章 因果与匹配</div>
+<article class="content">
+<h1 id="第-10-章-因果与匹配">第 10 章 因果与匹配</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<p>本章对做因果推断的研究者（TTE 课程受众）尤其值得精读：Aalen 学派的三分法、动态路径分析、匹配数据分析的完整案例。</p>
+<h2 id="101-统计因果的三大学派按-aalen-等的划分">10.1 统计因果的三大学派（按 Aalen 等的划分）</h2>
+<table>
+<thead>
+<tr>
+<th>学派</th>
+<th>代表</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>图形模型</td>
+<td>Pearl、Lauritzen（源头是 Wright 1921 路径分析）</td>
+<td>结构清晰</td>
+<td><strong>时间不显式入模</strong>，而"因先于果"</td>
+</tr>
+<tr>
+<td>预测性因果</td>
+<td>Granger 因果、局部依赖（Schweder 1970）</td>
+<td>基于随机过程、时间显式</td>
+<td>—</td>
+</tr>
+<tr>
+<td>反事实因果</td>
+<td>Rubin（匹配）、Robins（IPW）；教材：Hernán &amp; Robins 2020</td>
+<td>边际效应范式成熟</td>
+<td>"无未测混杂"不可检验</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>局部依赖（local dependence）</strong>：二事件 A、B 的转移强度矩阵中，若 <span class="math inline">\(\beta(t)\ne\delta(t)\)</span> 则 B 局部依赖于 A（A 发生与否改变 B 的强度），反之 A 局部独立于 B。本章后面母亲死亡↔︎婴儿死亡即用此结构（母亲死亡影响婴儿存活；婴儿死亡不反过来影响母亲）。</li>
+<li><strong>反事实框架要点</strong>：每人两个假设结果 <span class="math inline">\(Y_1, Y_0\)</span>，观测到的只有一个 <span class="math inline">\(Y\)</span>；个体效应 <span class="math inline">\(Y_1-Y_0\)</span> 不可观测。混杂 = 同时关联处理与结局的变量。Rubin 学派用匹配平衡数据，Robins 学派用逆概率加权。</li>
+<li>作者引 Aalen 的评价：反事实/"伪总体"（加权、匹配制造）<strong>有助于整理思路，但不解释"机制如何运作"</strong>；联合建模与"按过程本身分析"是替代视角。</li>
+</ul>
+<h2 id="103-aalen-加法风险模型">10.3 Aalen 加法风险模型</h2>
+<p><span class="math display">\[h(t\mid\mathbf{x}_i) = h_0(t) + \beta_1(t)x_{i1}(t) + \cdots + \beta_p(t)x_{ip}(t)\]</span></p>
+<ul>
+<li>与 Cox 的乘性结构相对：协变量<strong>加性</strong>作用于风险，且系数是时间变化的非参数函数。</li>
+<li>注意：协变量或系数为负时 <span class="math inline">\(h\)</span> 可能为负——Cox 无此问题。</li>
+<li><code>survival::aareg()</code> 实现；<code>plot(fit)</code> 画累积截距与累积回归系数（含 95% 带）。例：oldmort 中性别效应显著且随时间变化。</li>
+<li>适合"风险因素叠加贡献"的公共卫生式解读。</li>
+</ul>
+<h2 id="104-动态路径分析dynamic-path-analysis">10.4 动态路径分析（Dynamic Path Analysis）</h2>
+<p>Aalen 学派把经典路径分析显式时间化：<strong>每个事件时点做一次路径分析</strong>。结构方程组：</p>
+<p><span class="math display">\[dN(t) = (\beta_0(t) + \beta_1(t)X_1 + \beta_2(t)X_2(t))dt + dM(t)\]</span> <span class="math display">\[X_2(t) = \theta_0(t) + \theta_1(t)X_1 + \epsilon(t)\]</span></p>
+<p>代入后总效应分解：</p>
+<p><span class="math display">\[\text{总效应} = \underbrace{\beta_1(t)dt}_{\text{直接}} + \underbrace{\theta_1(t)\beta_2(t)dt}_{\text{经由中介 } X_2 \text{ 的间接}}\]</span></p>
+<ul>
+<li><strong>估计</strong>：在每个 <span class="math inline">\(dN(t)&gt;0\)</span> 的时点做普通最小二乘；<code>eha::risksets()</code> 负责追踪风险集构成，是实现的关键基建。</li>
+<li>这是<strong>时变中介分析</strong>的朴素实现，与当代因果中介（第 11 章 CDM 课程内容）可互相对照：直接/间接分解的"每时点版本"。</li>
+</ul>
+<h2 id="105-匹配数据生存分析">10.5 匹配数据生存分析</h2>
+<h3 id="配对数据11">配对数据（1:1）</h3>
+<ul>
+<li>天然场景：双胞胎（控制遗传）、左右肢体对照实验。</li>
+<li>模型：每对一条基线 <span class="math inline">\(h_i(t;x)=h_{i0}(t)e^{\beta x}\)</span> ⟹ <strong>PH 只需在对内成立</strong>；等价于每对一层的分层分析。</li>
+<li>删失导致无法判先后次序的对直接丢弃。</li>
+<li><strong>惊人简化</strong>：<span class="math inline">\(P(T_{1i}&lt;T_{0i}) = e^\beta/(1+e^\beta)\)</span>——分析退化为<strong>二项数据</strong>："case 先死次数 / 对数"，检验 <span class="math inline">\(p=1/2\)</span>（即 <span class="math inline">\(\beta=0\)</span>）。</li>
+</ul>
+<h3 id="12-匹配案例母亲死亡与婴儿死亡18201895-北瑞典">1:2 匹配案例（母亲死亡与婴儿死亡，1820–1895 北瑞典）</h3>
+<p>设计细节（例 10.1）：</p>
+<ul>
+<li>人群：5641 例初产，其中 35 例母亲死亡且婴儿存活——<strong>暴露极稀有</strong> ⟹ 匹配比全样本抽样高效；</li>
+<li>时机：婴儿因母亲死亡"转变状态"那一刻，从<strong>当前风险集</strong>（母亲存活、未用作对照、特征匹配）中无放回抽 2 名对照；</li>
+<li>匹配变量：婴儿当时年龄、性别、出生年、教区、SES、母亲婚姻状况；年变量允许前后挪几年（匹配不完全成功的妥协）；</li>
+<li>控制"升级"规则：对照的母亲若后来死亡，立即作为对照删失并转为新 case——本研究中未发生。</li>
+</ul>
+<p>分析：</p>
+<pre class="r"><code># 分层（每三胞胎一层）Cox 回归
+# 结果：mother=dead 的 HR = 13.5（母亲死亡使婴儿死亡风险升 13.5 倍）</code></pre>
+<ul>
+<li>注意 loglik 仅 -10.8、婴儿死亡仅 21 例——p 值可靠性存疑，效应量是重点。</li>
+<li><strong>层内常数协变量 × 暴露的交互可以估计</strong>（但主效应不能进模型）——第 9 章提到的例外规则在此落实：构造 <code>mage = ifelse(mother == "dead", age, 0)</code>。</li>
+</ul>
+<h3 id="居中的教训再次出现">居中的教训（再次出现！）</h3>
+<p>不加居中时 <code>mother=dead</code> 系数解读在母亲年龄 = 0 岁——荒谬外推；且 mage 与 mother 强相关（mother 活时 mage 恒 0），轻度共线。<strong>先居中 age 再造交互</strong>，两个模型等价（loglik 相同），但居中版协变量近正交、系数可读。结论：母亲年龄不修饰母亲死亡效应。</p>
+<p><strong>一般建议（全书反复强调）</strong>：连续协变量分析前一律居中；优先减<strong>固定值</strong>（如 1860）而非样本均值——子集变化时均值会漂移。</p>
+<h2 id="106-作者的因果观总结">10.6 作者的因果观总结</h2>
+<ul>
+<li>"无未测混杂"不可检验，且人口学/流行病学实践中<strong>总是</strong>存在未测混杂——任何因果结论都要带着这个前提。</li>
+<li>反事实推理与边际模型：有价值的思想整理工具，但对"如何运作"揭示有限。</li>
+<li>加权/匹配制造伪总体：可能限制对真实过程的理解；<strong>按过程本来的样子分析</strong>更利于外推。</li>
+<li>与 TTE 课程呼应：目标试验模拟的"简化假设 + 敏感性分析"正是对这一困境的工程化回应。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li>局部依赖如何用转移强度定义"单向因果"？与 DAG 的有向边有何异同？</li>
+<li>配对删失对分析为什么等价于"二项试验"？公式 <span class="math inline">\(e^\beta/(1+e^\beta)\)</span> 从哪来？</li>
+<li>匹配设计中"控制升级"规则解决什么问题？</li>
+<li>动态路径分析的直接/间接分解与常规因果中介分析的区别在哪？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/10_%E5%9B%A0%E6%9E%9C%E4%B8%8E%E5%8C%B9%E9%85%8D.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(10);</script>
+</body>
+</html>

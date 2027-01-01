@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<script>
+(function(){
+  var KEY="share-theme", d=document.documentElement;
+  try{var saved=localStorage.getItem(KEY);}catch(e){var saved=null;}
+  d.setAttribute("data-theme", saved || d.getAttribute("data-theme-default") || "light");
+  document.addEventListener("DOMContentLoaded",function(){
+    var b=document.getElementById("theme-toggle"); if(!b) return;
+    function sync(){
+      var dark=d.getAttribute("data-theme")==="dark";
+      b.setAttribute("aria-pressed", dark?"true":"false");
+      b.setAttribute("title", dark?"切换到亮色主题 (Alt+T)":"切换到暗色主题 (Alt+T)");
+    }
+    b.addEventListener("click",function(){
+      var nxt=d.getAttribute("data-theme")==="dark"?"light":"dark";
+      d.setAttribute("data-theme",nxt);
+      try{localStorage.setItem(KEY,nxt);}catch(e){}
+      sync();
+    });
+    document.addEventListener("keydown",function(e){
+      if(e.altKey&&(e.key==="t"||e.key==="T")) b.click();
+    });
+    sync();
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 第 5 章 Poisson 回归 · EHA with R 精读笔记</title>
+<link rel="stylesheet" href="book.css">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+  chtml: { scale: 1.0 }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<button id="theme-toggle" class="tt" type="button" aria-label="切换明暗主题" title="切换明暗主题 (Alt+T)">
+  <svg class="ico-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+  <svg class="ico-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
+</button>
+<div class="backdrop" id="backdrop"></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand"><a href="../index.html">&larr; share 总目录</a><br><a href="index.html">EHA with R · 精读笔记目录</a></div>
+<input id="toc-filter" type="search" placeholder="筛选章节 / 关键词…">
+<nav id="toc"></nav>
+</aside>
+<main class="main"><div class="page">
+<div class="mobile-bar"><button id="menu-btn" class="menu-btn" type="button">&#9776; 目录</button><span>EHA with R · 中文精读笔记</span></div>
+<div class="crumb"><a href="index.html">目录</a> / Cox 回归与扩展 · 第 5 章 Poisson 回归</div>
+<article class="content">
+<h1 id="第-5-章-poisson-回归">第 5 章 Poisson 回归</h1>
+<blockquote>
+<p>中文精读笔记，要点归纳为主。原书版权归 Göran Broström / CRC Press 所有。</p>
+</blockquote>
+<h2 id="51-poisson-分布速览">5.1 Poisson 分布速览</h2>
+<ul>
+<li>计数数据 <span class="math inline">\(P(X=k)=\lambda^k e^{-\lambda}/k!\)</span>；<span class="math inline">\(\lambda\)</span> 同时是均值与方差。</li>
+<li><span class="math inline">\(\lambda\)</span> 大时形态趋近正态。</li>
+<li>R 中四件套 <code>dpois / ppois / qpois / rpois</code>（所有分布皆同此命名规则）。</li>
+<li><strong>过散度检验（例 5.1）</strong>：19 世纪瑞典婚内生育数明显过散——均值 4.55 vs 方差 8.59，不满足 Poisson"均值=方差"的约束。判断手法极简：比较样本均值与方差，或叠画同均值的理论分布。这个诊断习惯值得移植到任何计数回归前。</li>
+</ul>
+<h2 id="52-poisson-回归与-cox-回归的等价性johansen-1983">5.2 Poisson 回归与 Cox 回归的等价性（Johansen 1983）</h2>
+<p>本章最有理论价值的部分：** Cox 回归可以完全复刻为 Poisson 回归**。构造步骤：</p>
+<ol type="1">
+<li>用 <code>toBinary(dat)</code> 在每个观测失败时间处"快照"风险集，生成新数据框（新增 <code>riskset</code>、<code>risktime</code>、<code>orig.row</code> 三列）；</li>
+<li>拟合 <code>glm(event ~ riskset + x, family = poisson)</code>，其中 <code>riskset</code> 必须作为因子进入；</li>
+<li>结果：协变量 <code>x</code> 的系数与 <code>coxreg</code> <strong>完全相同</strong>；截距 + <code>riskset</code> 系数经 <code>exp()</code> 变换后就是基线风险原子，与 <code>hazards(fit, cum = FALSE)</code> 输出逐点相等。</li>
+</ol>
+<ul>
+<li>类似地，<code>method = "ml"</code> 的 Cox 回归等价于 <strong>cloglog 联接的 binomial glm</strong>（对应离散时间 PH，呼应第 3.5 节）。</li>
+<li><strong>实用边界</strong>：这只在小数据上可行——<code>toBinary</code> 的输出会爆炸（<code>child</code> 数据会产生 5600 万行的中间表）。所以这个等价性的价值在于<strong>理解</strong> Cox 部分似然 = Poisson 风险集回归，而非日常计算。</li>
+</ul>
+<h2 id="53-表格型生存数据poisson-回归的主战场">5.3 表格型生存数据：Poisson 回归的主战场</h2>
+<p>Poisson 回归替代 Cox 并无优势；它真正的用武之地是<strong>聚合表格数据</strong>（人口/死亡按年龄×性别×年份汇总）。</p>
+<h3 id="例-52瑞典-6180-岁死亡率2019-vs-2020covid-效应">例 5.2：瑞典 61–80 岁死亡率，2019 vs 2020（COVID 效应）</h3>
+<p>模型设定：<span class="math inline">\(D_{ij}\sim\text{Poisson}(\lambda_{ij}P_{ij})\)</span>，展开后 <span class="math inline">\(\log\)</span> 尺度上：</p>
+<p><span class="math display">\[\log\lambda_{ij}P_{ij} = \log(P_{ij}) + \gamma + \alpha_i + \beta\, j\]</span></p>
+<p><strong>关键点：<span class="math inline">\(\log(P_{ij})\)</span> 是 offset</strong>——把暴露量（近似暴露时间）固定进模型，不估其系数。</p>
+<pre class="r"><code>swe$age &lt;- factor(swe$age)   # 年龄先做因子，不预设线性
+fit &lt;- glm(deaths ~ offset(log(pop)) + year + sex + age,
+           family = poisson, data = swe)
+drop1(fit, test = &quot;Chisq&quot;)</code></pre>
+<ul>
+<li><code>drop1()</code> 做逐项删除的 LR 检验：year、sex、age 全部极显著；<code>year2020</code> 系数 0.084 ⟹ 2020 年死亡率显著高于 2019（COVID 影响），打破了"死亡率逐年下降"的常规。</li>
+<li><strong>PH 与交互的联动判断</strong>：加 <code>year * age</code> 交互检验"2019 的优势在各年龄是否恒定"——交互不显著 ⟹ 在这个以 sex 为协变量的生存模型里，<strong>比例风险成立</strong>。这是用表格数据检查 PH 的标准操作。</li>
+<li>有交互时 <code>drop1</code> 只检验交互项本身（主效应在交互存在下无直接意义，呼应第 4 章居中问题）。</li>
+<li>模型曲线 vs 原始率的差异：模型图高于原始率图，因为模型以女性为参考类画的是女性曲线；原始率图用 <strong>occurrence–exposure rate</strong>（事件数 ÷ 暴露时间，年均人口是暴露时间的良好近似）直接计算。</li>
+<li>作者自评：直接用裸 <code>glm</code> 做这套分析"可行但繁琐"，第 7 章的 <code>tpchreg</code> 才是顺手的工具。</li>
+</ul>
+<h2 id="本章要点自测">本章要点自测</h2>
+<ol type="1">
+<li><code>toBinary</code> 构造的快照数据中，<code>riskset</code> 因子的系数为什么对应基线风险原子？</li>
+<li>表格数据 Poisson 回归中 offset 为什么必须是 <span class="math inline">\(\log(P)\)</span> 而不是 <span class="math inline">\(P\)</span>？</li>
+<li>如何用"年份×年龄交互是否显著"来回应比例风险问题？</li>
+</ol>
+
+</article>
+<div class="pager"><a id="prev-link" href="#"></a><a id="next-link" class="spacer" href="#"></a></div>
+<div class="foot">基于 Göran Broström, <a href="https://ehar.se/r/ehar2/" target="_blank" rel="noopener">Event History Analysis with R (2nd ed.)</a> 的中文精读笔记（要点归纳，非原书译文；版权归属原作者与 CRC Press） · <a href="src/05_Poisson%E5%9B%9E%E5%BD%92.md">下载本章 Markdown 笔记</a></div>
+</div></main></div>
+<script src="book.js"></script>
+<script>bookInit(5);</script>
+</body>
+</html>

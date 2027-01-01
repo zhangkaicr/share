@@ -19,6 +19,7 @@
 | [`bocf-cn/`](bocf-cn/) | 《BOCF 方法再审视》—— PMC2819899（Patient Preference and Adherence, 2010）中文译本，比较 MMRM / LOCF / BOCF / mBOCF / aeBOCF 五种缺失数据处理方法，补充「背景与解释」框，明暗可切换 |
 | [`model4you-cn/`](model4you-cn/) | 《model4you：个体化治疗效应估计的 R 包》—— JORS 2019 文章中文译本，模型树 + 个体化模型两件套 |
 | [`causal-decision-making-cn/`](causal-decision-making-cn/) | 《Causal Decision Making 中文译本》—— 官方在线教材全 84 章全译（CSL / CEL / CPL 六大范式 / MIMIC-III 与 MovieLens 案例），含章节目录、公式渲染、演示代码与 Markdown 源文件，明暗主题可切换 |
+| [`eha-notes-cn/`](eha-notes-cn/) | 《Event History Analysis with R（第 2 版）精读笔记》—— Göran Broström（CRC Press 2021，配套 eha 包）12 篇中文精读笔记：生存数据基础 / Cox 全链路 / 表格大数据 PCH / AFT / frailty / 因果与匹配 / 竞争风险，含目录导航与 Markdown 笔记下载 |
 | [`hte-course/`](hte-course/) | 公开课《平均值的谎言：谁真正受益？》—— 异质性治疗效应（HTE）完整讲义 + 10 段 R 复现脚本索引 |
 | `index.html` | 站点导航首页 |
 
